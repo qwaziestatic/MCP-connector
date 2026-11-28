@@ -3,9 +3,10 @@
 // reach this page, so it cannot click Run.
 import { ask, button, element, messageOf } from "./ask.ts";
 import { advance, describe, follow, INITIAL_STATE, isFinished, outcomeText, type RunState } from "./lib/approval.ts";
+import { mergeChatCards } from "./lib/cards.ts";
 import { buildInstructions } from "./lib/instructions.ts";
 import { RELEASES_URL, type McpTool } from "./lib/mcp-client.ts";
-import { isContentScriptOf, readPageState, type PageCommand, type PageState } from "./lib/messages.ts";
+import { isContentScriptOf, readPageState, type PageCommand, type PageProblem, type PageState } from "./lib/messages.ts";
 import { parseRequest, unfence } from "./lib/request.ts";
 import { formatResult, type ToolAnswer } from "./lib/result.ts";
 import { describeStatus } from "./lib/status.ts";
@@ -46,7 +47,8 @@ let chatId: string | null = null;
 let ticked: string[] = [];
 /** Whether the content script answered, and whether it recognised the page. */
 let pageReachable = false;
-let pageRecognised = false;
+/** The part of the page the extension did not recognise, or null. */
+let pageProblem: PageProblem | null = null;
 /** Each tab's requests, newest first. They are cleared when the tab moves to another chat. */
 const cardsByTab = new Map<number, Card[]>();
 /** The chat each tab last showed, so a move is noticed even if this panel was showing another tab. */
@@ -110,15 +112,11 @@ async function copy(text: string, what: Handed): Promise<void> {
 async function applyPageState(state: PageState): Promise<void> {
   if (tabId === null) return;
   pageReachable = true;
-  pageRecognised = state.recognised;
+  pageProblem = state.problem;
   await moveToChat(state.chatId);
-  const list = cardsByTab.get(tabId) ?? [];
-  for (const block of state.blocks) {
-    if (!list.some((card) => card.id === block.id)) {
-      list.unshift({ id: block.id, text: block.text, origin: "chat", state: null, tool: "" });
-    }
-  }
-  cardsByTab.set(tabId, list);
+  cardsByTab.set(tabId, mergeChatCards(cardsByTab.get(tabId) ?? [], state.blocks, (block): Card => (
+    { id: block.id, text: block.text, origin: "chat", state: null, tool: "" }
+  )));
   render();
 }
 
@@ -148,7 +146,7 @@ async function bindToActiveTab(): Promise<void> {
     say(null);
   }
   pageReachable = false;
-  pageRecognised = false;
+  pageProblem = null;
   if (tabId !== null) {
     const state = readPageState(await toPage<unknown>({ type: "get-page-state" }));
     if (state !== null) {
@@ -295,16 +293,22 @@ function renderRequests(): void {
   if (!pageReachable) {
     pageNote.textContent = "This tab was open before the extension was ready, so requests in the chat are not picked up. "
       + "Reload the tab, or use Paste a request and Copy result.";
-  } else if (!pageRecognised) {
-    pageNote.textContent = "The ChatGPT page looks different from what this extension knows, so it may miss requests "
-      + "and cannot fill the chat box. Use Paste a request and Copy result.";
+  } else if (pageProblem === "replies") {
+    pageNote.textContent = "The ChatGPT page looks different from what this extension knows: it cannot find ChatGPT's "
+      + "replies, so requests in the chat do not show up here. Copy each request into Paste a request, and use Copy result.";
+  } else if (pageProblem === "requests") {
+    pageNote.textContent = "The ChatGPT page looks different from what this extension knows: it finds ChatGPT's reply "
+      + "but not the request in it. Copy the request into Paste a request, and use Copy result.";
+  } else if (pageProblem === "chat-box") {
+    pageNote.textContent = "The ChatGPT page looks different from what this extension knows: it cannot find the chat box, "
+      + "so instructions and results are copied instead. Paste them into the chat box yourself.";
   } else if (cards().length === 0) {
     pageNote.textContent = "When the chat writes a request, it appears here with a Run button. Nothing runs before you click it.";
   } else {
     pageNote.textContent = "Check each request before you run it. Nothing runs before you click Run.";
   }
   // Working by hand is always possible; it is opened when the page cannot be read.
-  if (!pageReachable || !pageRecognised) pasteDetails.open = true;
+  if (!pageReachable || pageProblem === "replies" || pageProblem === "requests") pasteDetails.open = true;
 }
 
 function render(): void {

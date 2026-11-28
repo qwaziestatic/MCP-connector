@@ -117,9 +117,21 @@ describe("who may ask for what", () => {
 describe("readPageState", () => {
   it("reads what the content script reports", () => {
     assert.deepEqual(
-      readPageState({ type: "page-state", chatId: "abc-123", recognised: true, blocks: [{ id: "m1:0", text: "{}" }] }),
-      { type: "page-state", chatId: "abc-123", recognised: true, blocks: [{ id: "m1:0", text: "{}" }] }
+      readPageState({ type: "page-state", chatId: "abc-123", recognised: true, problem: null, blocks: [{ id: "m1:0", text: "{}" }] }),
+      { type: "page-state", chatId: "abc-123", recognised: true, problem: null, blocks: [{ id: "m1:0", text: "{}" }] }
     );
+  });
+
+  it("reads which part of the page was not recognised, and never trusts an unknown one", () => {
+    const read = (fields: Record<string, unknown>) => readPageState({ type: "page-state", chatId: null, blocks: [], ...fields });
+    for (const problem of ["replies", "requests", "chat-box"]) {
+      assert.deepEqual([read({ recognised: false, problem })?.recognised, read({ recognised: false, problem })?.problem], [false, problem]);
+    }
+    // A report that names a problem is not recognised, whatever else it says.
+    assert.deepEqual([read({ recognised: true, problem: "requests" })?.recognised, read({ recognised: true, problem: "requests" })?.problem], [false, "requests"]);
+    // Not recognised without a known reason counts as the replies not being found.
+    assert.equal(read({ recognised: false, problem: "<img src=x>" })?.problem, "replies");
+    assert.equal(read({ recognised: false })?.problem, "replies");
   });
 
   it("treats the report as untrusted: wrong shapes are dropped and sizes are capped", () => {

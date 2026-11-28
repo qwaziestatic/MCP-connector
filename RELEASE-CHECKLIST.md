@@ -89,12 +89,15 @@ Use a signed-in ChatGPT account in Chrome; the automated tests cannot.
 - [ ] In a ChatGPT chat, the side panel lists the tools with none ticked.
       **Insert instructions** fills the chat box with the ticked tools only.
 - [ ] A reply with an `mcp-call` block is outlined and appears in the panel
-      once the reply is finished. A request for an unticked tool is refused.
+      once the reply is finished, and not while it is still being written.
+      A request for an unticked tool is refused.
 - [ ] **Run** shows "Waiting for your approval in MCP Connector"; approving
       in the app runs it once, and rejecting says so. **Put result in chat
       box** fills the chat box and does not send.
 - [ ] Opening another chat in the tab clears the ticks.
-- [ ] If any of these fail because ChatGPT's page changed, fix
+- [ ] If any of these fail because ChatGPT's page changed, the panel says
+      the page looks different. Add a fixture of the new markup to
+      `apps/chrome-extension/src/fixtures` and rules for it to
       `apps/chrome-extension/src/selectors.ts`; **Paste a request** and
       **Copy result** must still work meanwhile.
 

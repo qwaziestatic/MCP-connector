@@ -55,9 +55,12 @@ After you rebuild, click the reload arrow on the extension's card in
    ```
    ````
 
-   The request is outlined in the page and appears in the side panel with its
-   tool and arguments. A request for a tool you did not tick is refused, and
-   the panel says why.
+   Once the block has stopped changing for a second, the request is outlined
+   in the page and appears in the side panel with its tool and arguments. A
+   request for a tool you did not tick is refused, and the panel says why. If
+   the extension cannot find ChatGPT's replies, the requests in them, or the
+   chat box for more than a few seconds, the panel says which, and opens
+   **Paste a request**.
 5. Click **Run** in the side panel. Nothing runs before that click.
    - If MCP Connector answers at once, the result is shown.
    - If the request needs approval, the panel says **Waiting for your approval
@@ -146,9 +149,15 @@ npm run build:chrome
   and `tools/call` from one plain POST each, with no `initialize` step, as an
   event stream holding one message.
 - `src/selectors.ts` holds everything the extension knows about the ChatGPT
-  page. When ChatGPT changes its page, that is the file to fix.
+  page. When ChatGPT changes its page, that is the file to fix. Each rule
+  lists the newest markup first and older markup after it.
+  `src/fixtures` holds a cut-down copy of each version of the page, and
+  `src/selectors.test.ts` runs the detection against all of them. When
+  ChatGPT changes its page again, add a fixture of the new markup, add rules
+  for it ahead of the old ones, and keep the old fixtures passing.
 - `src/structure.test.ts` checks the manifest's permissions and what each
   built script contains, for example that only the worker makes requests.
-- The tests use Node's own test runner, so the extension adds one
-  development dependency to the repository: `@types/chrome`, the type
-  definitions for Chrome's extension API.
+- The tests use Node's own test runner, so the extension adds two
+  development dependencies to the repository: `@types/chrome`, the type
+  definitions for Chrome's extension API, and `linkedom`, a small DOM that
+  the selector tests load the fixtures into, since Node has none.
