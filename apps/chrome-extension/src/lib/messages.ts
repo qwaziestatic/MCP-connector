@@ -13,12 +13,21 @@ export interface PageBlock {
   readonly text: string;
 }
 
+/**
+ * The part of the ChatGPT page the selectors no longer fit: its replies, the
+ * requests in a reply, or its chat box.
+ */
+export type PageProblem = "replies" | "requests" | "chat-box";
+const PAGE_PROBLEMS: ReadonlySet<string> = new Set<PageProblem>(["replies", "requests", "chat-box"]);
+
 /** What the content script tells the panel about the page. */
 export interface PageState {
   readonly type: "page-state";
   readonly chatId: string | null;
-  /** False when the page's chat box was not found, so the selectors no longer fit. */
+  /** False when a part of the page was not found, so the selectors no longer fit it. */
   readonly recognised: boolean;
+  /** Which part, when recognised is false. */
+  readonly problem: PageProblem | null;
   readonly blocks: readonly PageBlock[];
 }
 
@@ -43,7 +52,10 @@ export function readPageState(value: unknown): PageState | null {
     // One character over the limit is kept, so the request parser can say it is too large.
     blocks.push({ id: block.id.slice(0, 200), text: block.text.slice(0, MAX_REQUEST_LENGTH + 1) });
   }
-  return { type: "page-state", chatId, recognised: value.recognised === true, blocks };
+  const problem = typeof value.problem === "string" && PAGE_PROBLEMS.has(value.problem) ? value.problem as PageProblem : null;
+  // Recognised only when the report says so and names no problem.
+  const recognised = value.recognised === true && problem === null;
+  return { type: "page-state", chatId, recognised, problem: recognised ? null : problem ?? "replies", blocks };
 }
 
 /** Who sent a message, as Chrome reports it. */

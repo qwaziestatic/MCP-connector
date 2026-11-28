@@ -1,0 +1,49 @@
+<!doctype html>
+<!--
+  ChatGPT's page before November 2026, as the earlier rules in selectors.ts
+  were written for it: each reply is [data-message-author-role="assistant"]
+  with its own data-message-id, each turn is an article with
+  data-testid="conversation-turn-<n>", code blocks are <pre> with the
+  language in a header and as the code's "language-" class, and the chat box
+  is #prompt-textarea. Reconstructed, not captured from a signed-in page.
+  The conversation is the same as in chatgpt-2026-11.html.
+-->
+<html>
+  <body>
+    <main>
+      <article data-testid="conversation-turn-1">
+        <div data-message-author-role="user" data-message-id="u-1">
+          <div class="whitespace-pre-wrap">To ask for a tool, write one fenced code block whose language tag is mcp-call.</div>
+          <pre><div><div><div>mcp-call</div><div><button>Copy code</button></div></div><div><code class="whitespace-pre! language-mcp-call">{"tool": "&lt;tool name&gt;", "arguments": {}}</code></div></div></pre>
+        </div>
+      </article>
+      <article data-testid="conversation-turn-2">
+        <div data-message-author-role="assistant" data-message-id="a-1">
+          <div class="markdown prose">
+            <p>First I will check which folder is selected.</p>
+            <pre><div><div><div>mcp-call</div><div><button>Copy code</button></div></div><div><code class="whitespace-pre! language-mcp-call"><span>{"tool": </span><span>"workspace_get_selected"</span><span>, "arguments": {}}</span></code></div></div></pre>
+          </div>
+        </div>
+      </article>
+      <article data-testid="conversation-turn-3">
+        <div data-message-author-role="user" data-message-id="u-2">
+          <div class="whitespace-pre-wrap">Result of workspace_get_selected: {"workspacePath": "C:\\Projects\\demo"}</div>
+        </div>
+      </article>
+      <article data-testid="conversation-turn-4">
+        <div data-message-author-role="assistant" data-message-id="a-2">
+          <div class="markdown prose">
+            <p>The folder is selected. Each request goes in an <code>mcp-call</code> block, like this settings file:</p>
+            <pre><div><div><div>json</div><div><button>Copy code</button></div></div><div><code class="whitespace-pre! language-json">{"tool": "not_a_request", "arguments": {}}</code></div></div></pre>
+            <p>Now I will list the files and read the README.</p>
+            <pre><div><div><div>mcp-call</div><div><button>Copy code</button></div></div><div><code class="whitespace-pre! language-mcp-call"><span>{"tool": "filesystem_inspect_workspace", </span><span>"arguments": {}}</span></code></div></div></pre>
+            <pre><div><div><div>mcp-call</div><div><button>Copy code</button></div></div><div><code class="whitespace-pre! language-mcp-call">{"tool": "filesystem_read_file", "arguments": {"path": "README.md", "startLine": 1, "maxLines": 40}}</code></div></div></pre>
+          </div>
+        </div>
+      </article>
+    </main>
+    <form>
+      <div id="prompt-textarea" contenteditable="true" class="ProseMirror"><p></p></div>
+    </form>
+  </body>
+</html>

@@ -1,5 +1,6 @@
 // Runs inside the ChatGPT page. It does three things and no more:
 //   - finds finished mcp-call blocks in the newest reply and outlines them,
+//     and notices when the page no longer fits what selectors.ts knows,
 //   - tells the side panel what it found, and
 //   - puts text in the chat box when the side panel asks.
 //
@@ -8,8 +9,9 @@
 // the user clicks Run in the side panel, which the page cannot reach.
 import { isExtensionPage, MAX_PAGE_BLOCKS, type PageCommand, type PageState } from "./lib/messages.ts";
 import { MAX_REQUEST_LENGTH } from "./lib/request.ts";
+import { createPageWatch, SETTLED_AFTER_MS } from "./lib/page-watch.ts";
 import { chatIdOf } from "./lib/tools.ts";
-import { callBlocks, findComposer, insertIntoComposer, isGenerating, messageIdOf, newestAssistantMessage } from "./selectors.ts";
+import { findComposer, insertIntoComposer, scanPage } from "./selectors.ts";
 
 const HIGHLIGHT_CLASS = "mcp-connector-call";
 const SCAN_DELAY_MS = 400;
@@ -31,23 +33,35 @@ function fingerprint(text: string): string {
   return hash.toString(36);
 }
 
+const watch = createPageWatch();
+/** Set while a block is still changing, to look again once it could have settled. */
+let settleTimer: number | undefined;
+
 function readPage(): PageState {
-  const message = newestAssistantMessage(document);
-  // A block is finished once the reply is no longer being written.
-  const found = message === null || isGenerating(document) ? [] : callBlocks(message).slice(0, MAX_PAGE_BLOCKS);
+  const scan = scanPage(document);
+  const blocks = scan.blocks.slice(0, MAX_PAGE_BLOCKS).map(({ element, text }, index) => ({
+    element,
+    key: `${scan.messageId ?? "reply"}:${index}`,
+    // One character over the limit, so the panel can say the request is too large.
+    text: text.trim().slice(0, MAX_REQUEST_LENGTH + 1)
+  }));
+  // A block is finished once it stops changing, and the page shows no reply being written.
+  const { settled, changing } = watch.settled(blocks);
+  const found = scan.generating ? [] : settled;
+  window.clearTimeout(settleTimer);
+  if (changing) settleTimer = window.setTimeout(report, SETTLED_AFTER_MS + 50);
   for (const stale of document.querySelectorAll(`.${HIGHLIGHT_CLASS}`)) {
     if (!found.some((block) => block.element === stale)) stale.classList.remove(HIGHLIGHT_CLASS);
   }
-  const messageId = message === null ? null : messageIdOf(message);
+  const problem = watch.problem(scan.problem);
   return {
     type: "page-state",
     chatId: chatIdOf(location.pathname),
-    recognised: findComposer(document) !== null,
-    blocks: found.map(({ element, text }, index) => {
+    recognised: problem === null,
+    problem,
+    blocks: found.map(({ element, key, text }) => {
       element.classList.add(HIGHLIGHT_CLASS);
-      // One character over the limit, so the panel can say the request is too large.
-      const request = text.trim().slice(0, MAX_REQUEST_LENGTH + 1);
-      return { id: `${messageId ?? "reply"}:${index}:${fingerprint(request)}`, text: request };
+      return { id: `${key}:${fingerprint(text)}`, text };
     })
   };
 }
@@ -84,6 +98,7 @@ function stop(): void {
   observer.disconnect();
   window.clearInterval(interval);
   window.clearTimeout(scanTimer);
+  window.clearTimeout(settleTimer);
 }
 
 chrome.runtime.onMessage.addListener((message: PageCommand, sender, sendResponse) => {

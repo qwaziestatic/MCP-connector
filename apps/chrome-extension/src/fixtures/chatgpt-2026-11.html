@@ -1,0 +1,80 @@
+<!doctype html>
+<!--
+  ChatGPT's page as seen on a signed-in account on 28 November 2026, cut down
+  to what selectors.ts reads. Observed: replies have no
+  data-message-author-role; each has a hidden h4 with
+  data-conversation-role="assistant" whose parent is the reply, keyed
+  data-chatgpt-search-unit-key="<uuid>:<n>:assistant"; the user's turn and the
+  reply share one [data-turn-key]; message ids are on inner divs; code blocks
+  are div[data-code-block="true"] with a header [data-markdown-copy="exclude"]
+  holding the language as a leaf div, and a <code> without a language class.
+  No stop button was seen while a reply was written.
+  Assumed, not observed: the user's turn is marked the same way with "user".
+-->
+<html>
+  <body>
+    <main>
+      <div data-turn-key="5d1f4c2a-1111-4c47-9b1a-000000000001">
+        <div data-chatgpt-search-unit-key="5d1f4c2a-1111-4c47-9b1a-000000000001:0:user">
+          <h4 class="sr-only" data-conversation-role="user">You said:</h4>
+          <div data-chatgpt-selection-message-id="m-user-1">
+            <div class="whitespace-pre-wrap">To ask for a tool, write one fenced code block whose language tag is mcp-call.</div>
+            <div data-code-block="true">
+              <div data-markdown-copy="exclude"><div>mcp-call</div><div><button>Copy</button></div></div>
+              <div><code>{"tool": "&lt;tool name&gt;", "arguments": {}}</code></div>
+            </div>
+          </div>
+        </div>
+        <div data-chatgpt-search-unit-key="5d1f4c2a-1111-4c47-9b1a-000000000001:1:assistant">
+          <h4 class="sr-only" data-conversation-role="assistant">ChatGPT said:</h4>
+          <div data-dil-message-id="dil-reply-1">
+            <div data-chatgpt-selection-message-id="m-reply-1">
+              <div class="markdown prose">
+                <p>First I will check which folder is selected.</p>
+                <div data-code-block="true">
+                  <div data-markdown-copy="exclude"><div>mcp-call</div><div><button>Copy</button></div></div>
+                  <div><code><span>{"tool": </span><span>"workspace_get_selected"</span><span>, "arguments": {}}</span></code></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div data-turn-key="5d1f4c2a-1111-4c47-9b1a-000000000002">
+        <div data-chatgpt-search-unit-key="5d1f4c2a-1111-4c47-9b1a-000000000002:0:user">
+          <h4 class="sr-only" data-conversation-role="user">You said:</h4>
+          <div data-chatgpt-selection-message-id="m-user-2">
+            <div class="whitespace-pre-wrap">Result of workspace_get_selected: {"workspacePath": "C:\\Projects\\demo"}</div>
+          </div>
+        </div>
+        <div data-chatgpt-search-unit-key="5d1f4c2a-1111-4c47-9b1a-000000000002:1:assistant">
+          <h4 class="sr-only" data-conversation-role="assistant">ChatGPT said:</h4>
+          <div data-dil-message-id="dil-reply-2">
+            <div data-chatgpt-selection-message-id="m-reply-2">
+              <div class="markdown prose">
+                <p>The folder is selected. Each request goes in an <code>mcp-call</code> block, like this settings file:</p>
+                <div data-code-block="true">
+                  <div data-markdown-copy="exclude"><div>json</div><div><button>Copy</button></div></div>
+                  <div><code>{"tool": "not_a_request", "arguments": {}}</code></div>
+                </div>
+                <p>Now I will list the files and read the README.</p>
+                <div data-code-block="true">
+                  <div data-markdown-copy="exclude"><div>mcp-call</div><div><button>Copy</button></div></div>
+                  <div><code><span>{"tool": "filesystem_inspect_workspace", </span><span>"arguments": {}}</span></code></div>
+                </div>
+                <div data-code-block="true">
+                  <div data-markdown-copy="exclude"><div>mcp-call</div><div><button>Copy</button></div></div>
+                  <div><code>{"tool": "filesystem_read_file", "arguments": {"path": "README.md", "startLine": 1, "maxLines": 40}}</code></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </main>
+    <form>
+      <div contenteditable="true" class="ProseMirror"><p></p></div>
+      <button type="submit" aria-label="Send prompt">Send</button>
+    </form>
+  </body>
+</html>

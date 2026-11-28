@@ -23,6 +23,7 @@
     "@types/node": "^22.10.0",
     "esbuild": "^0.28.2",
     "eslint": "^9.16.0",
+    "linkedom": "^0.18.15",
     "typescript": "^5.7.2"
   }
 }
