@@ -107,19 +107,6 @@ export function actionFor(state: RunState): RunAction | null {
   return null;
 }
 
-/** One line for the panel. */
-export function describe(state: RunState): string {
-  switch (state.phase) {
-    case "calling": return "Asking MCP Connector…";
-    case "waiting": return "Waiting for your approval in MCP Connector";
-    case "paused": return "Still waiting for your approval in MCP Connector. Checking has stopped.";
-    case "executing": return "Approved. Running it now…";
-    case "done": return state.isError ? "The tool reported an error." : "Done.";
-    case "rejected": return "You rejected this request in MCP Connector. Nothing ran.";
-    case "failed": return `Failed: ${state.message}`;
-  }
-}
-
 /**
  * What to tell the chat about a finished request, or null while it is not
  * finished. A rejection is told too, so the chat's AI does not ask again.
