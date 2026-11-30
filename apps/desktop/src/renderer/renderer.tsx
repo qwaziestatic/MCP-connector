@@ -1,69 +1,68 @@
-import { useEffect, useMemo, useState } from "react";
-import type {
-  AuditRecord,
-  WorkflowPreview,
-  WorkflowPreviewState,
-  WorkspaceSnapshot
-} from "@mcp-connector/core";
+// The window: a rail of tabs on the left and the selected tab's content on
+// the right. Each tab's content is in its own file; the state they share, and
+// every call to the main process, live here, as they did when the window was
+// one long page.
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { AuditRecord, WorkflowPreviewState, WorkspaceSnapshot } from "@mcp-connector/core";
 import type { VsCodeContext } from "../security/vscode-context-server";
 import type { AgentConfigs } from "../shared/desktop-api";
-import { describeAuditRecord, sourceLabel } from "./audit-description";
+import { ActivityTab, type StatusFilter } from "./activity-tab";
+import { AgentsTab } from "./agents-tab";
+import { nextAfterDecision, selectRequest, waitingCount } from "./approvals";
+import { ApprovalsTab } from "./approvals-tab";
 import { ConnectionsCard, ipcErrorMessage } from "./connections-card";
 import { ExternalServersCard } from "./external-servers-card";
-import { WebChatsCard } from "./web-chats-card";
-
-/** Agents that connect over HTTP, in the order their buttons appear. */
-const httpAgents: readonly { readonly key: keyof AgentConfigs; readonly name: string }[] = [
-  { key: "claudeCode", name: "Claude Code" },
-  { key: "cursor", name: "Cursor" },
-  { key: "vsCode", name: "VS Code (Copilot)" },
-  { key: "codex", name: "Codex" },
-  { key: "geminiCli", name: "Gemini CLI" },
-  { key: "windsurf", name: "Windsurf" }
-];
+import {
+  ActivityIcon,
+  AgentsIcon,
+  AppsIcon,
+  ApprovalsIcon,
+  CloseIcon,
+  SettingsIcon,
+  WebChatsIcon,
+  WorkspaceIcon
+} from "./icons";
+import { SettingsTab, type UpdaterStatus } from "./settings-tab";
+import { readLastTab, saveLastTab, startTab, tabAfterKey, TABS, type TabId } from "./tabs";
+import { WebChatsTab } from "./web-chats-tab";
+import { WorkspaceTab } from "./workspace-tab";
 import "./styles.css";
 
-const entryLabels: Readonly<Record<WorkspaceSnapshot["entries"][number]["type"], string>> = {
-  file: "FILE",
-  directory: "DIR",
-  symlink: "LINK"
+const TAB_ICONS: Readonly<Record<TabId, () => JSX.Element>> = {
+  approvals: ApprovalsIcon,
+  activity: ActivityIcon,
+  workspace: WorkspaceIcon,
+  agents: AgentsIcon,
+  "web-chats": WebChatsIcon,
+  apps: AppsIcon,
+  settings: SettingsIcon
 };
 
-function formatBytes(sizeBytes: number): string {
-  if (sizeBytes < 1024) return `${sizeBytes} B`;
-  if (sizeBytes < 1024 * 1024) return `${(sizeBytes / 1024).toFixed(1)} KB`;
-  return `${(sizeBytes / (1024 * 1024)).toFixed(1)} MB`;
+/** localStorage, or undefined where the page may not use it. */
+function tabStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    return undefined;
+  }
 }
 
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short"
-  }).format(new Date(value));
-}
-
-// Notion pages show their readable content; the raw block list that will be
-// sent is generated from the same data and is not repeated here.
-const hiddenPayloadKeys = new Set(["notionBlocks"]);
-
-function formatPayload(payload: Readonly<Record<string, unknown>>): string {
-  return Object.entries(payload)
-    .filter(([key]) => !hiddenPayloadKeys.has(key))
-    .map(([key, value]) => typeof value === "string"
-      ? `${key}:${value.includes("\n") ? "\n" : " "}${value}`
-      : `${key}: ${JSON.stringify(value, null, 2)}`)
-    .join("\n");
-}
+/** "How long ago" moves on while the window is open. */
+const CLOCK_INTERVAL_MS = 30_000;
 
 export function App(): JSX.Element {
+  const [tab, setTab] = useState<TabId>(() => readLastTab(tabStorage()));
+  const tabButtons = useRef(new Map<TabId, HTMLButtonElement>());
+  const startTabChosen = useRef(false);
+  const [now, setNow] = useState(() => Date.now());
+
   const [workspacePath, setWorkspacePath] = useState<string | null>(null);
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
-  const [preview, setPreview] = useState<WorkflowPreview | null>(null);
   const [pendingPreviews, setPendingPreviews] = useState<readonly WorkflowPreviewState[]>([]);
-  const [approvedPreviewId, setApprovedPreviewId] = useState<string | null>(null);
+  const [selectedRequest, setSelectedRequest] = useState<string | null>(null);
   const [auditRecords, setAuditRecords] = useState<readonly AuditRecord[]>([]);
   const [auditSearch, setAuditSearch] = useState("");
-  const [auditStatus, setAuditStatus] = useState<AuditRecord["status"] | "ALL">("ALL");
+  const [auditStatus, setAuditStatus] = useState<StatusFilter>("ALL");
   const [expandedAuditId, setExpandedAuditId] = useState<string | null>(null);
   const [mcpStatus, setMcpStatus] = useState<{
     readonly enabled: boolean;
@@ -77,16 +76,7 @@ export function App(): JSX.Element {
     readonly bearerToken: string | null;
     readonly latestContext: VsCodeContext | null;
   }>({ enabled: false, url: null, bearerToken: null, latestContext: null });
-  const [updaterStatus, setUpdaterStatus] = useState<{
-    readonly enabled: boolean;
-    readonly phase: "disabled" | "idle" | "checking" | "available" | "unavailable" | "downloading" | "downloaded" | "error";
-    readonly currentVersion: string;
-    readonly availableVersion: string | null;
-    readonly downloadedVersion: string | null;
-    readonly progressPercent: number | null;
-    readonly lastCheckedAt: string | null;
-    readonly message: string | null;
-  }>({
+  const [updaterStatus, setUpdaterStatus] = useState<UpdaterStatus>({
     enabled: false,
     phase: "disabled",
     currentVersion: "unknown",
@@ -96,6 +86,7 @@ export function App(): JSX.Element {
     lastCheckedAt: null,
     message: null
   });
+  const [version, setVersion] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
   // Hidden until the connector list says this copy can sign in to Notion.
   const [notionSignInAvailable, setNotionSignInAvailable] = useState(false);
@@ -103,43 +94,71 @@ export function App(): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const waiting = waitingCount(pendingPreviews);
+
+  /** Opens a tab. Only a tab the user picks is remembered for the next start. */
+  const openTab = (next: TabId, options: { readonly remember: boolean }): void => {
+    setTab(next);
+    if (options.remember) saveLastTab(tabStorage(), next);
+  };
+
   const refreshAudit = async (): Promise<void> => {
     setAuditRecords(await window.desktopApi.workflow.listAuditRecords());
   };
 
-  const filteredAuditRecords = useMemo(() => {
-    const search = auditSearch.trim().toLowerCase();
-    return auditRecords.filter((record) => {
-      if (auditStatus !== "ALL" && record.status !== auditStatus) return false;
-      return search.length === 0
-        || record.action.toLowerCase().includes(search)
-        || record.target.toLowerCase().includes(search)
-        || sourceLabel(record.source).toLowerCase().includes(search)
-        || record.previewJson.toLowerCase().includes(search);
-    });
-  }, [auditRecords, auditSearch, auditStatus]);
+  const refreshPending = async (): Promise<void> => {
+    setPendingPreviews(await window.desktopApi.workflow.listPending());
+  };
 
   useEffect(() => {
     void Promise.all([
       refreshAudit(),
-      window.desktopApi.workflow.listPending().then(setPendingPreviews),
+      window.desktopApi.workflow.listPending().then((states) => {
+        setPendingPreviews(states);
+        // At start: Approvals if anything waits, otherwise the tab open last time.
+        if (!startTabChosen.current) {
+          startTabChosen.current = true;
+          setTab((current) => startTab(waitingCount(states), current));
+        }
+      }),
       window.desktopApi.mcp.getStatus().then(setMcpStatus),
       window.desktopApi.vscode.getStatus().then(setVscodeStatus),
       window.desktopApi.updater.getStatus().then(setUpdaterStatus),
+      window.desktopApi.app.getVersion().then(setVersion),
       window.desktopApi.app.getStartupProblems().then((problems) => {
         if (problems.length > 0) setError(problems.join(" "));
       })
     ]).catch((cause: unknown) => {
-      setError(ipcErrorMessage(cause, "Unable to load audit history."));
+      setError(ipcErrorMessage(cause, "Unable to load the activity history."));
     });
   }, []);
 
   useEffect(() => window.desktopApi.workflow.subscribe(setPendingPreviews), []);
 
+  // A click on a desktop notification opens that request.
+  useEffect(() => window.desktopApi.workflow.onShowRequest((previewId) => {
+    openTab("approvals", { remember: false });
+    setSelectedRequest(previewId);
+  }), []);
+
+  // Keep a request selected: the one chosen while it is open, otherwise the newest waiting.
+  useEffect(() => {
+    setSelectedRequest((current) => selectRequest(pendingPreviews, current));
+  }, [pendingPreviews]);
+
+  useEffect(() => {
+    document.title = waiting > 0 ? `(${waiting}) MCP Connector` : "MCP Connector";
+  }, [waiting]);
+
+  useEffect(() => {
+    const clock = window.setInterval(() => setNow(Date.now()), CLOCK_INTERVAL_MS);
+    return () => window.clearInterval(clock);
+  }, []);
+
   useEffect(() => {
     void window.desktopApi.connectors.list()
       .then((connectors) => setNotionSignInAvailable(connectors.some((connector) => connector.id === "notion" && connector.signInAvailable)))
-      // The connections card reports a failure to load the connectors.
+      // The Apps tab reports a failure to load the connectors.
       .catch(() => undefined);
   }, []);
 
@@ -189,13 +208,15 @@ export function App(): JSX.Element {
     setError(null);
     setBusy(true);
     try {
-      const nextPreview = await window.desktopApi.workflow.createNotionPagePreview(
+      const preview = await window.desktopApi.workflow.createNotionPagePreview(
         workspacePath.split(/[\\/]/u).filter((part) => part.length > 0).pop() ?? "Project",
         snapshot.readme ?? "No README was found for this workspace."
       );
-      setPreview(nextPreview);
-      setPendingPreviews(await window.desktopApi.workflow.listPending());
+      await refreshPending();
       await refreshAudit();
+      // It waits in Approvals, like any other request.
+      setSelectedRequest(preview.id);
+      openTab("approvals", { remember: false });
     } catch (cause: unknown) {
       setError(ipcErrorMessage(cause, "Unable to create preview."));
     } finally {
@@ -203,24 +224,24 @@ export function App(): JSX.Element {
     }
   };
 
-  const decidePreview = async (decision: "approve" | "reject"): Promise<void> => {
-    if (preview === null) return;
-
+  /** Approves, rejects or runs a request, then shows the next one waiting. */
+  const decide = async (state: WorkflowPreviewState, decision: "approve" | "reject" | "run"): Promise<void> => {
+    const id = state.preview.id;
+    const fallback = decision === "run" ? "Unable to execute approved action." : "Unable to record approval decision.";
     setError(null);
     setBusy(true);
     try {
-      if (decision === "approve") {
-        await window.desktopApi.workflow.approve(preview.id);
-        setApprovedPreviewId(preview.id);
-      } else {
-        await window.desktopApi.workflow.reject(preview.id);
-        setApprovedPreviewId(null);
-        setPreview(null);
-      }
-      setPendingPreviews(await window.desktopApi.workflow.listPending());
+      if (decision === "approve") await window.desktopApi.workflow.approve(id);
+      else if (decision === "reject") await window.desktopApi.workflow.reject(id);
+      else await window.desktopApi.workflow.executeApproved(id);
+      // A request you made here still needs you once approved: it stays selected for its run.
+      const stays = decision === "approve" && state.preview.source === "ui";
+      if (!stays) setSelectedRequest(nextAfterDecision(pendingPreviews, id));
+      await refreshPending();
       await refreshAudit();
     } catch (cause: unknown) {
-      setError(ipcErrorMessage(cause, "Unable to record approval decision."));
+      setError(ipcErrorMessage(cause, fallback));
+      await refreshPending().catch(() => undefined);
     } finally {
       setBusy(false);
     }
@@ -238,9 +259,14 @@ export function App(): JSX.Element {
     }
   };
 
-  const copyAgentConfig = async (
-    agent: keyof AgentConfigs
-  ): Promise<void> => {
+  const copyValue = async (label: string, value: string | null): Promise<void> => {
+    if (value === null) return;
+    await navigator.clipboard.writeText(value);
+    setCopied(label);
+    window.setTimeout(() => setCopied(null), 1800);
+  };
+
+  const copyAgentConfig = async (agent: keyof AgentConfigs): Promise<void> => {
     setError(null);
     try {
       const configs = await window.desktopApi.mcp.getAgentConfigs();
@@ -284,62 +310,14 @@ export function App(): JSX.Element {
     }
   };
 
-  const copyValue = async (label: string, value: string | null): Promise<void> => {
-    if (value === null) return;
-    await navigator.clipboard.writeText(value);
-    setCopied(label);
-    window.setTimeout(() => setCopied(null), 1800);
-  };
-
-  const executeApproved = async (): Promise<void> => {
-    if (approvedPreviewId === null) return;
+  const updaterAction = async (action: () => Promise<UpdaterStatus>, fallback: string): Promise<void> => {
     setError(null);
     setBusy(true);
     try {
-      await window.desktopApi.workflow.executeApproved(approvedPreviewId);
-      setApprovedPreviewId(null);
-      setPreview(null);
-      await refreshAudit();
-    } catch (cause: unknown) {
-      setError(ipcErrorMessage(cause, "Unable to execute approved action."));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const decidePending = async (item: WorkflowPreviewState, decision: "approve" | "reject"): Promise<void> => {
-    setError(null);
-    try {
-      if (decision === "approve") await window.desktopApi.workflow.approve(item.preview.id);
-      else await window.desktopApi.workflow.reject(item.preview.id);
-      setPendingPreviews(await window.desktopApi.workflow.listPending());
-      await refreshAudit();
-    } catch (cause: unknown) {
-      setError(ipcErrorMessage(cause, "Unable to record approval decision."));
-    }
-  };
-
-  const checkForUpdates = async (): Promise<void> => {
-    setError(null);
-    setBusy(true);
-    try {
-      setUpdaterStatus(await window.desktopApi.updater.check());
+      setUpdaterStatus(await action());
       setUpdaterStatus(await window.desktopApi.updater.getStatus());
     } catch (cause: unknown) {
-      setError(ipcErrorMessage(cause, "Unable to check for updates."));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const downloadUpdate = async (): Promise<void> => {
-    setError(null);
-    setBusy(true);
-    try {
-      setUpdaterStatus(await window.desktopApi.updater.download());
-      setUpdaterStatus(await window.desktopApi.updater.getStatus());
-    } catch (cause: unknown) {
-      setError(ipcErrorMessage(cause, "Unable to download update."));
+      setError(ipcErrorMessage(cause, fallback));
     } finally {
       setBusy(false);
     }
@@ -357,319 +335,157 @@ export function App(): JSX.Element {
     }
   };
 
+  /** Arrow keys, Home and End move between tabs; the tab under focus opens. */
+  const onRailKey = (event: KeyboardEvent<HTMLDivElement>): void => {
+    const next = tabAfterKey(tab, event.key);
+    if (next === null) return;
+    event.preventDefault();
+    openTab(next, { remember: true });
+    tabButtons.current.get(next)?.focus();
+  };
+
+  const renderTab = (id: TabId): JSX.Element => {
+    const Icon = TAB_ICONS[id];
+    const label = TABS.find((candidate) => candidate.id === id)!.label;
+    const selected = tab === id;
+    const count = id === "approvals" && waiting > 0 ? waiting : 0;
+    return (
+      <button
+        key={id}
+        ref={(element) => {
+          if (element === null) tabButtons.current.delete(id);
+          else tabButtons.current.set(id, element);
+        }}
+        type="button"
+        role="tab"
+        id={`tab-${id}`}
+        className="rail-tab"
+        aria-selected={selected}
+        aria-controls="tab-panel"
+        tabIndex={selected ? 0 : -1}
+        onClick={() => openTab(id, { remember: true })}
+      >
+        <span className="rail-icon">
+          <Icon />
+          {count > 0 && (
+            <span className="count-badge" aria-label={`${count} waiting`}>{count > 99 ? "99+" : count}</span>
+          )}
+        </span>
+        <span className="rail-label">{label}</span>
+      </button>
+    );
+  };
+
   return (
-    <main className="app-shell">
-      <header className="app-header">
-        <div>
-          <p className="eyebrow">SECURE LOCAL ORCHESTRATOR</p>
-          <h1>MCP Connector</h1>
-          <p className="muted">Inspect a workspace and review every mutating action before execution.</p>
-        </div>
-        <button className="button secondary" onClick={() => void chooseWorkspace()} disabled={busy}>
-          {busy ? "Working..." : "Choose workspace"}
-        </button>
-      </header>
+    <div className="app">
+      <div className="rail" role="tablist" aria-label="MCP Connector" aria-orientation="vertical" onKeyDown={onRailKey}>
+        {TABS.filter((candidate) => candidate.id !== "settings").map((candidate) => renderTab(candidate.id))}
+        <span className="rail-spacer" />
+        {renderTab("settings")}
+      </div>
 
-      {error !== null && <div className="alert">{error}</div>}
-
-      <section className="grid">
-        <article className="card workspace-card">
-          <div className="card-heading">
-            <div>
-              <p className="eyebrow">WORKSPACE</p>
-              <h2>{workspacePath ?? "No workspace selected"}</h2>
-            </div>
-            {snapshot !== null && <span className="badge">{snapshot.entries.length} entries</span>}
-          </div>
-          {snapshot === null ? (
-            <p className="muted">Select a directory to inspect files and README metadata locally.</p>
-          ) : (
-            <>
-              <div className="stats">
-                <div><strong>{snapshot.entries.filter((entry) => entry.type === "file").length}</strong><span>Files</span></div>
-                <div><strong>{snapshot.entries.filter((entry) => entry.type === "directory").length}</strong><span>Directories</span></div>
-                <div><strong>{snapshot.readme === null ? "No" : "Yes"}</strong><span>README</span></div>
-              </div>
-              {notionSignInAvailable && (
-                <button className="button primary" onClick={() => void createNotionPreview()} disabled={busy}>
-                  Preview Notion page creation
-                </button>
-              )}
-              <div className="file-list">
-                {snapshot.entries.slice(0, 12).map((entry) => (
-                  <div className="file-row" key={entry.relativePath}>
-                    <span>{entryLabels[entry.type]} {entry.relativePath}</span>
-                    <span className="muted">{entry.type === "file" ? formatBytes(entry.sizeBytes) : ""}</span>
-                  </div>
-                ))}
-              </div>
-            </>
-          )}
-        </article>
-
-        <article className="card">
-          <div className="card-heading">
-            <div>
-              <p className="eyebrow">HUMAN APPROVAL</p>
-              <h2>Pending transaction</h2>
-            </div>
-            <span className="badge warning">HITL required</span>
-          </div>
-          {preview === null ? (
-            <p className="muted">No mutating action is waiting for your decision.</p>
-          ) : (
-            <div className="preview">
-              <div className="preview-row"><span>Action</span><strong>{preview.action}</strong></div>
-              <div className="preview-row"><span>Target</span><strong>{preview.target}</strong></div>
-              <p>{preview.summary}</p>
-              <pre>{formatPayload(preview.payload)}</pre>
-              <div className="actions">
-                <button className="button danger" onClick={() => void decidePreview("reject")} disabled={busy}>Reject</button>
-                {approvedPreviewId === preview.id ? (
-                  <button className="button approve" onClick={() => void executeApproved()} disabled={busy}>Execute approved action</button>
-                ) : (
-                  <button className="button approve" onClick={() => void decidePreview("approve")} disabled={busy}>Approve action</button>
-                )}
-              </div>
-            </div>
-          )}
-        </article>
-      </section>
-
-      <section className="card integrations-card">
-        <div className="card-heading">
-          <div><p className="eyebrow">PENDING APPROVALS</p><h2>Durable workflow queue</h2></div>
-          <span className="badge warning">{pendingPreviews.length} waiting</span>
-        </div>
-        {pendingPreviews.length === 0 ? <p className="muted">No pending approvals.</p> : pendingPreviews.map((item) => (
-          <div className="integration-row" key={item.preview.id}>
-            <div className="queue-item">
-              <strong>{item.preview.action} · {item.preview.target}</strong>
-              <p className="muted">{sourceLabel(item.preview.source)} · {item.preview.summary}</p>
-              <pre className="queue-details">{formatPayload(item.preview.payload)}</pre>
-            </div>
-            <div className="actions">
-              <button className="button danger" onClick={() => void decidePending(item, "reject")} disabled={busy}>Reject</button>
-              {item.status === "APPROVED" ? (
-                <span className="badge success">Approved</span>
-              ) : (
-                <button className="button approve" onClick={() => void decidePending(item, "approve")} disabled={busy}>Approve</button>
-              )}
-            </div>
-          </div>
-        ))}
-      </section>
-
-      <ConnectionsCard
-        onError={setError}
-        copyText={async (label, value) => copyValue(label, value)}
-        copied={copied}
-      />
-
-      <ExternalServersCard onError={setError} />
-
-      <section className="card integrations-card">
-        <div className="card-heading">
-          <div>
-            <p className="eyebrow">APPLICATION UPDATES</p>
-            <h2>Auto-update channel</h2>
-          </div>
-          <span className={`badge ${updaterStatus.phase === "downloaded" || updaterStatus.phase === "available" ? "success" : ""}`}>
-            {updaterStatus.phase}
-          </span>
-        </div>
-        <p className="muted">
-          Current version {updaterStatus.currentVersion}. Updates are opt-in and require explicit action.
-        </p>
-        {updaterStatus.lastCheckedAt !== null && (
-          <p className="muted">Last check: {formatDate(updaterStatus.lastCheckedAt)}</p>
-        )}
-        {updaterStatus.message !== null && <p className="muted">{updaterStatus.message}</p>}
-        {updaterStatus.progressPercent !== null && (
-          <p className="muted">Download progress: {updaterStatus.progressPercent.toFixed(1)}%</p>
-        )}
-        <div className="actions endpoint-actions">
-          <button className="button secondary" onClick={() => void checkForUpdates()} disabled={busy || !updaterStatus.enabled}>
-            Check for updates
-          </button>
-          <button
-            className="button approve"
-            onClick={() => void downloadUpdate()}
-            disabled={busy || updaterStatus.phase !== "available"}
-          >
-            Download update
-          </button>
-          <button
-            className="button primary"
-            onClick={() => void quitAndInstallUpdate()}
-            disabled={busy || updaterStatus.phase !== "downloaded"}
-          >
-            Install and restart
-          </button>
-          <button
-            className="button ghost"
-            onClick={() => void window.desktopApi.app.openLogsFolder().catch((cause: unknown) => {
-              setError(ipcErrorMessage(cause, "Unable to open the logs folder."));
-            })}
-          >
-            Open logs folder
-          </button>
-        </div>
-      </section>
-
-      <section className="card integrations-card">
-        <div className="card-heading">
-          <div>
-            <p className="eyebrow">MCP ENDPOINT</p>
-            <h2>Local tool server</h2>
-          </div>
-          <span className={`badge ${mcpStatus.enabled ? "success" : ""}`}>
-            {mcpStatus.enabled ? "Running" : "Stopped"}
-          </span>
-        </div>
-        <p className="muted">
-          Loopback-only HTTP server protected by a bearer token. The address and token stay the same
-          after restarts, so you set up each agent once. If the server is running when you close the
-          app, it starts again next time.
-        </p>
-        <div className="actions endpoint-actions">
-          <button className={`button ${mcpStatus.enabled ? "danger" : "secondary"}`} onClick={() => void updateMcp(mcpStatus.enabled)} disabled={busy}>
-            {mcpStatus.enabled ? "Stop MCP server" : "Start MCP server"}
-          </button>
-        </div>
-        <p className="muted">Copy the setup for your agent:</p>
-        <div className="actions endpoint-actions agent-setups">
-          {httpAgents.map(({ key, name }) => (
-            <button key={key} className="button ghost" onClick={() => void copyAgentConfig(key)} disabled={mcpStatus.url === null}>
-              {copied === key ? "Copied" : name}
+      <main className="content">
+        {error !== null && (
+          <div className="alert" role="alert">
+            <p>{error}</p>
+            <button type="button" className="icon-button" aria-label="Dismiss this message" onClick={() => setError(null)}>
+              <CloseIcon />
             </button>
-          ))}
-        </div>
-        <p className="muted agent-setup-help">
-          Claude Code and Gemini CLI: run the copied command in a terminal. Cursor: add the entry to
-          ~/.cursor/mcp.json. VS Code: run "MCP: Open User Configuration" and add the entry. Codex: add
-          the table to ~/.codex/config.toml. Windsurf: add the entry to its mcp_config.json, from
-          Cascade's MCP settings.
-        </p>
-        <p className="muted">
-          For agents that only support stdio, copy a setup that launches MCP Connector in stdio mode.
-          It relays to this window, so keep the app open with the MCP server running.
-        </p>
-        <div className="actions endpoint-actions">
-          <button className="button ghost" onClick={() => void copyAgentConfig("claudeCodeStdio")} disabled={mcpStatus.url === null}>
-            {copied === "claudeCodeStdio" ? "Copied" : "Copy stdio setup for Claude Code"}
-          </button>
-          <button className="button ghost" onClick={() => void copyAgentConfig("stdioJson")} disabled={mcpStatus.url === null}>
-            {copied === "stdioJson" ? "Copied" : "Copy stdio JSON"}
-          </button>
-        </div>
-        {mcpStatus.url !== null && (
-          <div className="endpoint-details">
-            <div className="endpoint-value"><span>Endpoint</span><code>{mcpStatus.url}</code><button className="button ghost" onClick={() => void copyValue("endpoint", mcpStatus.url)}>{copied === "endpoint" ? "Copied" : "Copy"}</button></div>
-            <div className="endpoint-value"><span>Bearer token</span><code>{mcpStatus.bearerToken}</code><button className="button ghost" onClick={() => void copyValue("token", mcpStatus.bearerToken)}>{copied === "token" ? "Copied" : "Copy"}</button></div>
-            <div className="endpoint-value">
-              <span>Token</span>
-              <span className="muted">
-                {confirmingNewToken
-                  ? "Agents set up with the current token will stop working. Click again to confirm."
-                  : "Create a new token if this one was shared by mistake."}
-              </span>
-              <button className={`button ${confirmingNewToken ? "danger" : "ghost"}`} onClick={() => void regenerateMcpToken()} disabled={busy}>
-                {confirmingNewToken ? "Confirm new token" : "New token"}
-              </button>
-            </div>
           </div>
         )}
-      </section>
-
-      <WebChatsCard
-        onError={setError}
-        copyText={async (label, value) => copyValue(label, value)}
-        copied={copied}
-        mcp={mcpStatus}
-      />
-
-      <section className="card integrations-card">
-        <div className="card-heading">
-          <div>
-            <p className="eyebrow">VS CODE CONTEXT</p>
-            <h2>Editor context listener</h2>
-          </div>
-          <span className={`badge ${vscodeStatus.enabled ? "success" : ""}`}>
-            {vscodeStatus.enabled ? "Running" : "Stopped"}
-          </span>
-        </div>
-        <p className="muted">Loopback-only WebSocket listener for sanitized editor context. It cannot execute actions.</p>
-        <div className="actions endpoint-actions">
-          <button className={`button ${vscodeStatus.enabled ? "danger" : "secondary"}`} onClick={() => void updateVscode(vscodeStatus.enabled)} disabled={busy}>
-            {vscodeStatus.enabled ? "Stop listener" : "Start listener"}
-          </button>
-        </div>
-        {vscodeStatus.url !== null && (
-          <div className="endpoint-details">
-            <div className="endpoint-value"><span>Endpoint</span><code>{vscodeStatus.url}</code><button className="button ghost" onClick={() => void copyValue("vscode-endpoint", vscodeStatus.url)}>{copied === "vscode-endpoint" ? "Copied" : "Copy"}</button></div>
-            <div className="endpoint-value"><span>Bearer token</span><code>{vscodeStatus.bearerToken}</code><button className="button ghost" onClick={() => void copyValue("vscode-token", vscodeStatus.bearerToken)}>{copied === "vscode-token" ? "Copied" : "Copy"}</button></div>
-            {vscodeStatus.latestContext !== null && <p className="muted">Latest workspace: {vscodeStatus.latestContext.workspacePath}</p>}
-          </div>
-        )}
-      </section>
-
-      <section className="card audit-card">
-        <div className="card-heading">
-          <div>
-            <p className="eyebrow">AUDIT LOG</p>
-            <h2>Recent decisions</h2>
-          </div>
-          <button className="button ghost" onClick={() => void refreshAudit()} disabled={busy}>Refresh</button>
-        </div>
-        <div className="audit-filters">
-          <label>
-            Search
-            <input
-              value={auditSearch}
-              onChange={(event) => setAuditSearch(event.target.value)}
-              placeholder="Target, action, source, or payload"
+        <div
+          className={`tab-panel${tab === "approvals" ? " fill" : ""}`}
+          id="tab-panel"
+          role="tabpanel"
+          aria-labelledby={`tab-${tab}`}
+        >
+          {tab === "approvals" && (
+            <ApprovalsTab
+              states={pendingPreviews}
+              selectedId={selectedRequest}
+              onSelect={setSelectedRequest}
+              onApprove={(state) => void decide(state, "approve")}
+              onReject={(state) => void decide(state, "reject")}
+              onRun={(state) => void decide(state, "run")}
+              busy={busy}
+              now={now}
             />
-          </label>
-          <label>
-            Status
-            <select value={auditStatus} onChange={(event) => setAuditStatus(event.target.value as AuditRecord["status"] | "ALL")}>
-              <option value="ALL">All statuses</option>
-              <option value="PREVIEWED">Previewed</option>
-              <option value="APPROVED">Approved</option>
-              <option value="REJECTED">Rejected</option>
-              <option value="EXECUTED">Executed</option>
-              <option value="FAILED">Failed</option>
-            </select>
-          </label>
+          )}
+          {tab === "activity" && (
+            <ActivityTab
+              records={auditRecords}
+              search={auditSearch}
+              onSearch={setAuditSearch}
+              status={auditStatus}
+              onStatus={setAuditStatus}
+              expandedId={expandedAuditId}
+              onExpand={setExpandedAuditId}
+              onRefresh={() => void refreshAudit().catch((cause: unknown) => setError(ipcErrorMessage(cause, "Unable to load the activity history.")))}
+              busy={busy}
+            />
+          )}
+          {tab === "workspace" && (
+            <WorkspaceTab
+              workspacePath={workspacePath}
+              snapshot={snapshot}
+              busy={busy}
+              onChoose={() => void chooseWorkspace()}
+              notionSignInAvailable={notionSignInAvailable}
+              onPreviewNotionPage={() => void createNotionPreview()}
+            />
+          )}
+          {tab === "agents" && (
+            <AgentsTab
+              mcp={mcpStatus}
+              vscode={vscodeStatus}
+              busy={busy}
+              copied={copied}
+              onToggleMcp={() => void updateMcp(mcpStatus.enabled)}
+              onCopyAgentConfig={(agent) => void copyAgentConfig(agent)}
+              onCopy={(label, value) => void copyValue(label, value)}
+              confirmingNewToken={confirmingNewToken}
+              onNewToken={() => void regenerateMcpToken()}
+              onToggleVsCode={() => void updateVscode(vscodeStatus.enabled)}
+            />
+          )}
+          {tab === "web-chats" && (
+            <WebChatsTab
+              onError={setError}
+              copyText={async (label, value) => copyValue(label, value)}
+              copied={copied}
+              mcp={mcpStatus}
+            />
+          )}
+          {tab === "apps" && (
+            <div className="page">
+              <h1>Apps</h1>
+              <p className="page-intro">
+                Services and other MCP servers that agents can use through MCP Connector. Whatever they ask to change
+                still waits for your approval.
+              </p>
+              <ConnectionsCard
+                onError={setError}
+                copyText={async (label, value) => copyValue(label, value)}
+                copied={copied}
+              />
+              <ExternalServersCard onError={setError} />
+            </div>
+          )}
+          {tab === "settings" && (
+            <SettingsTab
+              version={version}
+              updater={updaterStatus}
+              busy={busy}
+              onCheck={() => void updaterAction(() => window.desktopApi.updater.check(), "Unable to check for updates.")}
+              onDownload={() => void updaterAction(() => window.desktopApi.updater.download(), "Unable to download update.")}
+              onInstall={() => void quitAndInstallUpdate()}
+              onOpenLogs={() => void window.desktopApi.app.openLogsFolder().catch((cause: unknown) => {
+                setError(ipcErrorMessage(cause, "Unable to open the logs folder."));
+              })}
+            />
+          )}
         </div>
-        {auditRecords.length === 0 ? <p className="muted">No actions have been recorded yet.</p> : filteredAuditRecords.length === 0 ? (
-          <p className="muted">No audit records match the current filters.</p>
-        ) : (
-          <div className="audit-list">
-            {filteredAuditRecords.slice(0, 50).map((record) => {
-              const description = describeAuditRecord(record);
-              return (
-                <div className="audit-entry" key={record.id}>
-                  <button className="audit-row" onClick={() => setExpandedAuditId(expandedAuditId === record.id ? null : record.id)}>
-                    <span className={`status ${record.status.toLowerCase()}`}>{record.status}</span>
-                    <strong>{record.action}</strong>
-                    <span className="audit-source" title="Who asked">{sourceLabel(record.source)}</span>
-                    <span className="audit-summary">
-                      <span className="audit-target">{record.target}</span>
-                      {description !== null && <span className="audit-description" title={description}>{description}</span>}
-                    </span>
-                    <time>{formatDate(record.createdAt)}</time>
-                  </button>
-                  {expandedAuditId === record.id && (
-                    <pre className="audit-details">{record.previewJson}</pre>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </section>
-    </main>
+      </main>
+    </div>
   );
 }

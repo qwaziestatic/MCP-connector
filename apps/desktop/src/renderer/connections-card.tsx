@@ -121,14 +121,12 @@ export function ConnectionsCard({ onError, copyText, copied }: ConnectionsCardPr
   };
 
   return (
-    <section className="card integrations-card">
-      <div className="card-heading">
-        <div>
-          <p className="eyebrow">CLOUD CONNECTORS</p>
-          <h2>Secure provider connections</h2>
-        </div>
-        <span className="muted">Tokens stay in your system&apos;s protected storage.</span>
-      </div>
+    <section className="section">
+      <h2>Services</h2>
+      <p className="muted">
+        Sign in to a service so agents can use it. Its sign-in stays in your system&apos;s protected storage, and
+        whatever an agent asks to change there waits for your approval.
+      </p>
       <div className="integration-list">
         {connectors.map((connector) => {
           const prompt = prompts[connector.id];
@@ -149,10 +147,11 @@ export function ConnectionsCard({ onError, copyText, copied }: ConnectionsCardPr
                   <p className="muted connector-description">{connector.description}</p>
                 </div>
                 {comingLater ? (
-                  <span className="badge coming-later">{connector.name} sign-in is coming in a later version</span>
+                  <span className="tag neutral">{connector.name} sign-in is coming in a later version</span>
                 ) : (
                   <button
-                    className={`button ${connector.connected ? "danger" : "secondary"}`}
+                    type="button"
+                    className={`button ${connector.connected ? "" : "primary"}`}
                     onClick={() => void (connector.connected ? disconnect(connector) : connect(connector))}
                     disabled={busy !== null || prompt !== undefined}
                   >
@@ -168,10 +167,10 @@ export function ConnectionsCard({ onError, copyText, copied }: ConnectionsCardPr
                     <p className="muted">The code works until {formatTime(prompt.expiresAt)}.</p>
                   </div>
                   <div className="actions">
-                    <button className="button primary" onClick={() => void openPage(connector, prompt)}>
+                    <button type="button" className="button primary" onClick={() => void openPage(connector, prompt)}>
                       {copied === `code:${connector.id}` ? "Code copied" : `Copy code and open ${connector.name}`}
                     </button>
-                    <button className="button ghost" onClick={() => void cancel(connector)}>Cancel</button>
+                    <button type="button" className="button" onClick={() => void cancel(connector)}>Cancel</button>
                   </div>
                 </div>
               )}
@@ -182,7 +181,7 @@ export function ConnectionsCard({ onError, copyText, copied }: ConnectionsCardPr
                     <p className="muted">MCP Connector notices as soon as you allow access.</p>
                   </div>
                   <div className="actions">
-                    <button className="button ghost" onClick={() => void cancel(connector)}>Cancel</button>
+                    <button type="button" className="button" onClick={() => void cancel(connector)}>Cancel</button>
                   </div>
                 </div>
               )}
@@ -207,14 +206,15 @@ export function ConnectionsCard({ onError, copyText, copied }: ConnectionsCardPr
                         }}
                       />
                       <button
-                        className="button secondary"
+                        type="button"
+                        className="button"
                         disabled={draft.trim().length === 0}
                         onClick={() => void saveSetting(connector, setting.key, draft)}
                       >
                         Save
                       </button>
                       {setting.source === "app" && (
-                        <button className="button ghost" onClick={() => void saveSetting(connector, setting.key, "")}>Clear</button>
+                        <button type="button" className="button quiet" onClick={() => void saveSetting(connector, setting.key, "")}>Clear</button>
                       )}
                     </div>
                     <p className="muted">
