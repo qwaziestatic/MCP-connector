@@ -1,53 +1,279 @@
+/*
+  The side panel and the options page. The colours, font stacks and spacing
+  are MCP Connector's own, copied from the desktop app's styles.css, for the
+  system's light and dark settings; ui-css.test.ts checks that they still
+  match, and checks every text colour against WCAG AA (4.5:1).
+  Spacing uses 4, 8, 12, 16, 24 and 32px only.
+  Radii: 8px for cards, 6px for buttons and inputs, a full pill for badges.
+*/
 :root {
-  color: #e5edf5;
-  background: #0b1220;
-  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
-  font-size: 14px;
-  line-height: 1.45;
+  color-scheme: light;
+  --bg: #F6F7F9;
+  --surface: #FFFFFF;
+  --raised: #F0F2F5;
+  --hover: #EBEEF2;
+  --selected: #E3ECFB;
+  --border: #E2E5E9;
+  --border-strong: #C9CED5;
+  --field: #FFFFFF;
+  --text: #15181C;
+  --muted: #5A636E;
+  --accent: #2463D6;
+  --accent-fill: #2463D6;
+  --accent-fill-hover: #1F56BD;
+  --on-accent: #FFFFFF;
+  --danger: #B42323;
+  --danger-bg: #FCEBEA;
+  --success: #1C7240;
+  --success-bg: #E3F4EA;
+  /* Only for the dot of "App not running". The desktop app has no amber. */
+  --warning: #A86400;
+  --shadow: 0 1px 2px rgba(21, 24, 28, 0.06);
+
+  --font: "Segoe UI Variable Text", "Segoe UI", system-ui, Ubuntu, Cantarell, "Noto Sans", sans-serif;
+  --mono: "Cascadia Mono", Consolas, ui-monospace, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #111418;
+    --surface: #181C21;
+    --raised: #1F242A;
+    --hover: #232930;
+    --selected: #1B2A3F;
+    --border: #2A3038;
+    --border-strong: #3A424C;
+    --field: #111418;
+    --text: #E6E8EB;
+    --muted: #9BA3AE;
+    --accent: #3D8BEF;
+    /* White text on #3D8BEF is 3.4:1, so filled buttons and badges use a deeper blue. */
+    --accent-fill: #2F6FD0;
+    --accent-fill-hover: #2A63BB;
+    --on-accent: #FFFFFF;
+    --danger: #F28B82;
+    --danger-bg: #3A1D20;
+    --success: #5CC98A;
+    --success-bg: #173325;
+    --warning: #E0A030;
+    --shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  }
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; padding: 16px; }
-body.options main { max-width: 640px; margin: 24px auto; }
-h1 { margin: 0 0 8px; font-size: 20px; letter-spacing: -0.02em; }
-h2 { margin: 24px 0 6px; font-size: 14px; }
-p { margin: 0 0 10px; }
-ul { padding-left: 18px; }
-li { margin-bottom: 6px; }
-a { color: #94c5f7; }
-code { color: #aed2f3; font: 12px ui-monospace, SFMono-Regular, Consolas, monospace; }
-.muted { color: #91a4ba; }
-.small { font-size: 12px; }
-
-button, input, textarea { font: inherit; }
-button { padding: 7px 12px; border: 1px solid #304862; border-radius: 7px; background: #16263c; color: #e5edf5; cursor: pointer; }
-button:hover:not(:disabled) { border-color: #4f9cf9; }
-button:disabled { opacity: 0.5; cursor: default; }
-button.primary { border-color: #2f6fb8; background: #1f4f86; font-weight: 700; }
-button.quiet { border-color: transparent; background: transparent; color: #91a4ba; }
-.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
-
-label { display: block; margin: 14px 0 6px; font-size: 12px; font-weight: 700; }
-input[type="password"], input[type="number"], textarea {
-  width: 100%; padding: 8px 10px; border: 1px solid #304862; border-radius: 7px; background: #0b1524; color: #e5edf5;
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 14px/1.5 var(--font);
 }
-textarea { resize: vertical; font: 12px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; }
+button, input, select, textarea { font: inherit; color: inherit; }
+h1, h2, p { margin: 0; }
+h1 { font-size: 22px; font-weight: 600; line-height: 1.3; }
+h2 { font-size: 16px; font-weight: 600; line-height: 1.4; }
+code, pre { font-family: var(--mono); font-size: 13px; }
+a { color: var(--accent); }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+[hidden] { display: none !important; }
 
-.status { margin: 10px 0; padding: 9px 11px; border: 1px solid #263a54; border-radius: 8px; background: #101c2e; }
-.status.ok { border-color: #1c4a38; color: #8de2b5; }
-.status.problem { border-color: #6a3340; color: #ffc2c9; }
-.status.waiting { border-color: #4d391c; color: #f6c86e; }
-.notice { padding: 9px 11px; border-radius: 8px; background: #203c5e; color: #cfe4fa; }
+/* ---------------------------------------------------------------- controls */
 
-.tool { display: flex; align-items: flex-start; gap: 8px; margin: 0; padding: 8px 0; border-bottom: 1px solid #1d2d43; font-weight: 400; cursor: pointer; }
-.tool input { margin-top: 3px; }
-.tool span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--surface);
+  color: var(--text);
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { background: var(--hover); }
+button.primary { border-color: var(--accent-fill); background: var(--accent-fill); color: var(--on-accent); }
+button.primary:hover:not(:disabled) { border-color: var(--accent-fill-hover); background: var(--accent-fill-hover); }
+button.quiet { border-color: transparent; background: transparent; }
+button.quiet:hover:not(:disabled) { background: var(--hover); }
+button:disabled,
+button.primary:disabled { border-color: var(--border); background: var(--raised); color: var(--muted); cursor: not-allowed; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+
+input:not([type="checkbox"]), textarea {
+  width: 100%;
+  min-width: 0;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  background: var(--field);
+  color: var(--text);
+}
+textarea { padding: 8px; font: 13px/1.5 var(--mono); resize: vertical; }
+input[type="checkbox"] { flex-shrink: 0; width: 16px; height: 16px; margin: 4px 0 0; accent-color: var(--accent-fill); }
+label { display: block; margin-bottom: 4px; font-weight: 600; }
+
+pre {
+  max-height: 240px;
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--text);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+/* A dot and a word or two: the connection, and a request's state. */
+.pill {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 24px;
+  white-space: nowrap;
+}
+.dot { flex-shrink: 0; width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.success > .dot { background: var(--success); }
+.warning > .dot { background: var(--warning); }
+.danger > .dot { background: var(--danger); }
+
+.section {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+}
+.section > h2 { margin-bottom: 8px; }
+
+/* ---------------------------------------------------------------- pairing */
+
+.steps { display: grid; gap: 16px; margin: 0; padding: 0; list-style: none; }
+.steps > li { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: 12px; }
+.step-number {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--text);
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 24px;
+  text-align: center;
+}
+.step-body { display: grid; gap: 8px; min-width: 0; }
+.step-body .actions { margin-top: 0; }
+.field { min-width: 0; }
+.connection-status { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.status-text { margin-top: 8px; overflow-wrap: anywhere; }
+
+/* ---------------------------------------------------------------- side panel */
+
+body.panel { min-width: 0; overflow-x: hidden; }
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+.panel-header h1 { min-width: 0; font-size: 16px; overflow-wrap: anywhere; }
+
+.segmented {
+  display: flex;
+  gap: 4px;
+  margin: 12px 16px;
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--raised);
+}
+/* Equal segments, but never narrower than their words, so "Requests" and its count still fit at 320px. */
+.segmented [role="tab"] {
+  flex: 1 1 0;
+  gap: 4px;
+  min-width: max-content;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 13px;
+}
+.segmented [role="tab"]:hover { background: var(--hover); color: var(--text); }
+.segmented [role="tab"][aria-selected="true"] { background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.segmented [role="tab"]:focus-visible { outline-offset: -2px; }
+.count {
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--accent-fill);
+  color: var(--on-accent);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  text-align: center;
+}
+
+.notice { margin: 0 16px 12px; padding: 8px 12px; border-radius: 8px; background: var(--selected); color: var(--text); }
+.notice.off-tab { display: none; }
+.tab-panel { padding: 0 16px 24px; }
+.empty { padding: 24px 0; color: var(--muted); }
+.page-note { margin-bottom: 12px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+
+.tool-list { margin-top: 12px; border-top: 1px solid var(--border); }
+.tool {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-weight: 400;
+  cursor: pointer;
+}
+.tool > span { display: grid; min-width: 0; overflow-wrap: anywhere; }
 .tool .small { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; }
 
-.card { margin: 10px 0; padding: 12px; border: 1px solid #23354e; border-radius: 10px; background: rgba(18, 31, 50, 0.88); }
-.card-heading { display: flex; justify-content: space-between; gap: 8px; overflow-wrap: anywhere; }
-pre { max-height: 180px; margin: 8px 0; padding: 10px; overflow: auto; border-radius: 7px; background: #0b1524; color: #aed2f3; font: 12px/1.45 ui-monospace, SFMono-Regular, Consolas, monospace; white-space: pre-wrap; overflow-wrap: anywhere; }
-pre.result { max-height: 240px; color: #d6e4f2; }
-details { margin-top: 16px; }
-summary { cursor: pointer; font-weight: 700; }
-[hidden] { display: none !important; }
+#requests { display: grid; gap: 8px; margin-top: 12px; }
+.card { min-width: 0; padding: 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); }
+.card-top { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 8px; }
+.card-title { min-width: 0; overflow-wrap: anywhere; }
+.card-args { margin-top: 4px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
+.card-state { display: flex; align-items: baseline; gap: 8px; margin-top: 8px; font-weight: 600; overflow-wrap: anywhere; }
+.card-state > .dot { position: relative; top: -1px; }
+.card-state.success { color: var(--success); }
+.card-state.danger { color: var(--danger); }
+.card-detail { margin-top: 4px; font-size: 13px; overflow-wrap: anywhere; }
+.card .actions { margin-top: 12px; }
+
+.paste { margin-top: 16px; }
+.paste > summary { display: inline-block; color: var(--accent); font-size: 13px; text-decoration: underline; cursor: pointer; list-style: none; }
+.paste > summary::-webkit-details-marker { display: none; }
+.paste > p { margin: 8px 0; }
+
+/* ---------------------------------------------------------------- options page */
+
+body.options main { max-width: 560px; margin: 0 auto; padding: 32px 16px; }
+body.options h1 { margin-bottom: 8px; }
+.intro { margin-bottom: 24px; }
+body.options .section + .section { margin-top: 16px; }
+.facts { display: grid; gap: 8px; margin: 0; padding-left: 24px; color: var(--muted); }
