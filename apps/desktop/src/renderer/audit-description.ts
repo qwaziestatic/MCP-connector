@@ -4,11 +4,46 @@
 // or a web chat's read, the argument that names what it works on.
 import type { AuditRecord } from "@mcp-connector/core";
 
-/** Who asked, as the queue and the audit list show it. */
-const SOURCE_LABELS: Readonly<Record<string, string>> = { ui: "App", mcp: "Agent", web: "Web chat" };
+/** Who asked, as the Approvals and Activity tabs show it. */
+const SOURCE_LABELS: Readonly<Record<string, string>> = { ui: "You", mcp: "Agent", web: "Web chat" };
 
 export function sourceLabel(source: string): string {
   return SOURCE_LABELS[source] ?? source;
+}
+
+/** A record's status in plain words. */
+const STATUS_LABELS: Readonly<Record<AuditRecord["status"], string>> = {
+  PREVIEWED: "Asked",
+  APPROVED: "Approved",
+  REJECTED: "Rejected",
+  EXECUTING: "Running",
+  EXECUTED: "Done",
+  FAILED: "Failed"
+};
+
+export function statusLabel(status: AuditRecord["status"]): string {
+  return STATUS_LABELS[status] ?? status;
+}
+
+/** Green for what went through, red for what was refused or failed, plain for the rest. */
+export function statusTone(status: AuditRecord["status"]): "success" | "danger" | "neutral" {
+  if (status === "APPROVED" || status === "EXECUTED") return "success";
+  if (status === "REJECTED" || status === "FAILED") return "danger";
+  return "neutral";
+}
+
+/** What kind of request a record was, in plain words. */
+const ACTION_LABELS: Readonly<Record<AuditRecord["action"], string>> = {
+  READ: "Read",
+  CREATE: "Create",
+  UPDATE: "Change",
+  DELETE: "Delete",
+  UPLOAD: "Upload",
+  CALL: "Run a tool"
+};
+
+export function actionLabel(action: AuditRecord["action"]): string {
+  return ACTION_LABELS[action] ?? action;
 }
 
 const MAX_LENGTH = 120;
