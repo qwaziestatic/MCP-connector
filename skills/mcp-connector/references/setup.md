@@ -13,12 +13,13 @@ MCP Connector runs on Windows and Linux (64-bit).
      `chmod +x MCP-Connector-<version>-x86_64.AppImage` and run it. It needs
      FUSE 2 (`libfuse2t64` on Ubuntu 24.04 and newer). On Ubuntu 23.10 and
      newer, use the `.deb`, or add the AppArmor profile from the release notes.
-2. Click **Choose workspace** and pick the folder agents may read.
-3. Under **Secure provider connections**, click **Connect** next to each
+2. On the **Workspace** tab, click **Choose workspace** and pick the folder
+   agents may read.
+3. On the **Apps** tab, under **Services**, click **Connect** next to each
    service you want to use. For Notion, also paste the link of the database
    new pages should go to.
-4. Click **Start MCP server**. The address and token stay the same after
-   restarts, so this is done once.
+4. On the **Agents** tab, click **Start MCP server**. The address and token
+   stay the same after restarts, so this is done once.
 5. Under **Copy the setup for your agent**, click your agent's button and put
    the copied setup where it belongs:
 
