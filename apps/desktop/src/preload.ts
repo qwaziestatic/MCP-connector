@@ -3,6 +3,16 @@ import type { WorkflowPreviewState } from "@mcp-connector/core";
 import type { DesktopApi } from "./shared/desktop-api";
 import type { ExternalServerItem } from "./connection/external-server-store";
 
+// The request a notification asked to show, kept until the page listens for
+// it: a click can open the window before its page has started listening.
+let requestToShow: string | null = null;
+let showRequest: ((previewId: string) => void) | null = null;
+ipcRenderer.on("workflow:show-request", (_event, previewId: unknown) => {
+  if (typeof previewId !== "string") return;
+  if (showRequest === null) requestToShow = previewId;
+  else showRequest(previewId);
+});
+
 const desktopApi: DesktopApi = {
   app: {
     getVersion: () => ipcRenderer.invoke("app:get-version") as Promise<string>,
@@ -33,6 +43,16 @@ const desktopApi: DesktopApi = {
       const callback = (_event: Electron.IpcRendererEvent, previews: readonly WorkflowPreviewState[]) => listener(previews);
       ipcRenderer.on("workflow:changed", callback);
       return () => ipcRenderer.removeListener("workflow:changed", callback);
+    },
+    onShowRequest: (listener) => {
+      showRequest = listener;
+      if (requestToShow !== null) {
+        listener(requestToShow);
+        requestToShow = null;
+      }
+      return () => {
+        if (showRequest === listener) showRequest = null;
+      };
     },
     createNotionPagePreview: (title, markdown) =>
       ipcRenderer.invoke("notion:create-page-preview", title, markdown),

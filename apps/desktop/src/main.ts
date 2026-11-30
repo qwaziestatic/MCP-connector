@@ -262,11 +262,21 @@ function registerIpcHandlers(
 // garbage-collected and their click handler lost.
 const shownNotifications = new Set<Notification>();
 
-function showMainWindow(): void {
+function showMainWindow(): BrowserWindow {
   const window = BrowserWindow.getAllWindows()[0] ?? createMainWindow();
   if (window.isMinimized()) window.restore();
   window.show();
   window.focus();
+  return window;
+}
+
+/** Shows the window on the Approvals tab with this request selected. */
+function showApprovalRequest(previewId: string): void {
+  const window = showMainWindow();
+  const send = (): void => window.webContents.send("workflow:show-request", previewId);
+  // A window that is still loading gets it once its page is ready; the preload script also keeps it until the page listens.
+  if (window.webContents.isLoading()) window.webContents.once("did-finish-load", send);
+  else send();
 }
 
 /** Tells the user that an AI agent or a web chat is waiting for their approval. */
@@ -283,7 +293,7 @@ function announceApprovalRequest(preview: WorkflowPreview): void {
   shownNotifications.add(notification);
   notification.on("click", () => {
     shownNotifications.delete(notification);
-    showMainWindow();
+    showApprovalRequest(preview.id);
   });
   notification.on("close", () => shownNotifications.delete(notification));
   notification.show();

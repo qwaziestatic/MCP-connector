@@ -79,6 +79,8 @@ export interface DesktopApi {
     readonly reject: (previewId: string) => Promise<WorkflowPreview>;
     readonly listPending: () => Promise<readonly WorkflowPreviewState[]>;
     readonly subscribe: (listener: (previews: readonly WorkflowPreviewState[]) => void) => () => void;
+    /** Called when a click on a desktop notification asks to show this request. */
+    readonly onShowRequest: (listener: (previewId: string) => void) => () => void;
     readonly createNotionPagePreview: (title: string, markdown: string) => Promise<WorkflowPreview>;
     readonly executeApproved: (previewId: string) => Promise<{ readonly pageId: string; readonly url: string | null }>;
     readonly listAuditRecords: () => Promise<readonly AuditRecord[]>;
