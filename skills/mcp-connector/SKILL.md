@@ -60,7 +60,7 @@ something they have not seen in the app.
 
 ## Services
 
-Each service is connected in the app, under **Secure provider connections**.
+Each service is connected in the app, on the **Apps** tab under **Services**.
 
 - **GitHub**: `github_list_repositories` lists the repositories the user's
   account can reach; pass `name` to filter.
