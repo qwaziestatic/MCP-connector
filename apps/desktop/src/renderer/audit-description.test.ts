@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { describeAuditRecord, mainArgument, sourceLabel } from "./audit-description";
+import { actionLabel, describeAuditRecord, mainArgument, sourceLabel, statusLabel, statusTone } from "./audit-description";
 
 function record(value: unknown): { previewJson: string } {
   return { previewJson: JSON.stringify(value) };
@@ -16,8 +16,18 @@ function externalCall(args: Record<string, unknown>) {
 
 describe("sourceLabel", () => {
   it("says who asked in plain words", () => {
-    expect(["ui", "mcp", "web"].map(sourceLabel)).toEqual(["App", "Agent", "Web chat"]);
+    expect(["ui", "mcp", "web"].map(sourceLabel)).toEqual(["You", "Agent", "Web chat"]);
     expect(sourceLabel("something-newer")).toBe("something-newer");
+  });
+});
+
+describe("statusLabel, statusTone and actionLabel", () => {
+  it("say what happened in plain words, green only for success and red only for refused or failed", () => {
+    const statuses = ["PREVIEWED", "APPROVED", "REJECTED", "EXECUTING", "EXECUTED", "FAILED"] as const;
+    expect(statuses.map(statusLabel)).toEqual(["Asked", "Approved", "Rejected", "Running", "Done", "Failed"]);
+    expect(statuses.map(statusTone)).toEqual(["neutral", "success", "danger", "neutral", "success", "danger"]);
+    expect((["READ", "CREATE", "UPDATE", "DELETE", "UPLOAD", "CALL"] as const).map(actionLabel))
+      .toEqual(["Read", "Create", "Change", "Delete", "Upload", "Run a tool"]);
   });
 });
 
