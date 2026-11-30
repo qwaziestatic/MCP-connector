@@ -10,6 +10,7 @@ import { ActivityTab, type StatusFilter } from "./activity-tab";
 import { AgentsTab } from "./agents-tab";
 import { nextAfterDecision, selectRequest, waitingCount } from "./approvals";
 import { ApprovalsTab } from "./approvals-tab";
+import { latestOnly } from "./latest";
 import { ConnectionsCard, ipcErrorMessage } from "./connections-card";
 import { ExternalServersCard } from "./external-servers-card";
 import {
@@ -47,6 +48,16 @@ function tabStorage(): Storage | undefined {
   }
 }
 
+interface McpStatus {
+  readonly enabled: boolean;
+  readonly url: string | null;
+  readonly bearerToken: string | null;
+}
+
+interface VsCodeStatus extends McpStatus {
+  readonly latestContext: VsCodeContext | null;
+}
+
 /** "How long ago" moves on while the window is open. */
 const CLOCK_INTERVAL_MS = 30_000;
 
@@ -64,18 +75,9 @@ export function App(): JSX.Element {
   const [auditSearch, setAuditSearch] = useState("");
   const [auditStatus, setAuditStatus] = useState<StatusFilter>("ALL");
   const [expandedAuditId, setExpandedAuditId] = useState<string | null>(null);
-  const [mcpStatus, setMcpStatus] = useState<{
-    readonly enabled: boolean;
-    readonly url: string | null;
-    readonly bearerToken: string | null;
-  }>({ enabled: false, url: null, bearerToken: null });
+  const [mcpStatus, setMcpStatus] = useState<McpStatus>({ enabled: false, url: null, bearerToken: null });
   const [confirmingNewToken, setConfirmingNewToken] = useState(false);
-  const [vscodeStatus, setVscodeStatus] = useState<{
-    readonly enabled: boolean;
-    readonly url: string | null;
-    readonly bearerToken: string | null;
-    readonly latestContext: VsCodeContext | null;
-  }>({ enabled: false, url: null, bearerToken: null, latestContext: null });
+  const [vscodeStatus, setVscodeStatus] = useState<VsCodeStatus>({ enabled: false, url: null, bearerToken: null, latestContext: null });
   const [updaterStatus, setUpdaterStatus] = useState<UpdaterStatus>({
     enabled: false,
     phase: "disabled",
@@ -94,6 +96,12 @@ export function App(): JSX.Element {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  // These are loaded from several places (a tab opening, a change in the main
+  // process, a button), so only the newest answer is shown.
+  const [applyAudit] = useState(() => latestOnly<readonly AuditRecord[]>(setAuditRecords));
+  const [applyMcp] = useState(() => latestOnly<McpStatus>(setMcpStatus));
+  const [applyVscode] = useState(() => latestOnly<VsCodeStatus>(setVscodeStatus));
+
   const waiting = waitingCount(pendingPreviews);
 
   /** Opens a tab. Only a tab the user picks is remembered for the next start. */
@@ -102,9 +110,12 @@ export function App(): JSX.Element {
     if (options.remember) saveLastTab(tabStorage(), next);
   };
 
-  const refreshAudit = async (): Promise<void> => {
-    setAuditRecords(await window.desktopApi.workflow.listAuditRecords());
-  };
+  const refreshAudit = (): Promise<void> => applyAudit(window.desktopApi.workflow.listAuditRecords());
+
+  const refreshListeners = (): Promise<void> => Promise.all([
+    applyMcp(window.desktopApi.mcp.getStatus()),
+    applyVscode(window.desktopApi.vscode.getStatus())
+  ]).then(() => undefined);
 
   const refreshPending = async (): Promise<void> => {
     setPendingPreviews(await window.desktopApi.workflow.listPending());
@@ -121,8 +132,7 @@ export function App(): JSX.Element {
           setTab((current) => startTab(waitingCount(states), current));
         }
       }),
-      window.desktopApi.mcp.getStatus().then(setMcpStatus),
-      window.desktopApi.vscode.getStatus().then(setVscodeStatus),
+      refreshListeners(),
       window.desktopApi.updater.getStatus().then(setUpdaterStatus),
       window.desktopApi.app.getVersion().then(setVersion),
       window.desktopApi.app.getStartupProblems().then((problems) => {
@@ -133,7 +143,25 @@ export function App(): JSX.Element {
     });
   }, []);
 
-  useEffect(() => window.desktopApi.workflow.subscribe(setPendingPreviews), []);
+  useEffect(() => window.desktopApi.workflow.subscribe((states) => {
+    setPendingPreviews(states);
+    // A request that is made, decided or run is also a new line in Activity,
+    // whoever made it. A failure here is reported when Activity next opens.
+    void refreshAudit().catch(() => undefined);
+  }), []);
+
+  // A tab shows what is true when it opens, not what was true at start:
+  // agents and web chats make requests, and listeners can stop, while it is closed.
+  useEffect(() => {
+    if (tab === "activity") {
+      void refreshAudit().catch((cause: unknown) => setError(ipcErrorMessage(cause, "Unable to load the activity history.")));
+    }
+    if (tab === "agents" || tab === "web-chats") {
+      void refreshListeners().catch((cause: unknown) => {
+        setError(ipcErrorMessage(cause, "Unable to load the status of the MCP server and the VS Code listener."));
+      });
+    }
+  }, [tab]);
 
   // A click on a desktop notification opens that request.
   useEffect(() => window.desktopApi.workflow.onShowRequest((previewId) => {
@@ -251,7 +279,7 @@ export function App(): JSX.Element {
     setError(null);
     setBusy(true);
     try {
-      setMcpStatus(enabled ? await window.desktopApi.mcp.stop() : await window.desktopApi.mcp.start());
+      await applyMcp(enabled ? window.desktopApi.mcp.stop() : window.desktopApi.mcp.start());
     } catch (cause: unknown) {
       setError(ipcErrorMessage(cause, "Unable to update MCP server."));
     } finally {
@@ -290,7 +318,7 @@ export function App(): JSX.Element {
     setError(null);
     setBusy(true);
     try {
-      setMcpStatus(await window.desktopApi.mcp.regenerateToken());
+      await applyMcp(window.desktopApi.mcp.regenerateToken());
     } catch (cause: unknown) {
       setError(ipcErrorMessage(cause, "Unable to create a new token."));
     } finally {
@@ -302,7 +330,7 @@ export function App(): JSX.Element {
     setError(null);
     setBusy(true);
     try {
-      setVscodeStatus(enabled ? await window.desktopApi.vscode.stop() : await window.desktopApi.vscode.start());
+      await applyVscode(enabled ? window.desktopApi.vscode.stop() : window.desktopApi.vscode.start());
     } catch (cause: unknown) {
       setError(ipcErrorMessage(cause, "Unable to update VS Code listener."));
     } finally {
