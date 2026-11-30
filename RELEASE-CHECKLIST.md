@@ -85,15 +85,17 @@ Use a desktop Ubuntu 24.04 or newer, with GNOME and its keyring. The CI run's
 Use a signed-in ChatGPT account in Chrome; the automated tests cannot.
 
 - [ ] Load `apps/chrome-extension/dist` with **Load unpacked**. The options
-      page says connected, app not running, and wrong key in each case.
-- [ ] In a ChatGPT chat, the side panel lists the tools with none ticked.
-      **Insert instructions** fills the chat box with the ticked tools only.
+      page, and the side panel's **Connection** tab, say connected, app not
+      running, and wrong key in each case.
+- [ ] In a ChatGPT chat, the side panel's **Tools** tab lists the tools with
+      none ticked. **Insert instructions** fills the chat box with the ticked
+      tools only, and the panel moves to **Requests**.
 - [ ] A reply with an `mcp-call` block is outlined and appears in the panel
       once the reply is finished, and not while it is still being written.
       A request for an unticked tool is refused.
-- [ ] **Run** shows "Waiting for your approval in MCP Connector"; approving
-      in the app runs it once, and rejecting says so. **Put result in chat
-      box** fills the chat box and does not send.
+- [ ] **Run** shows "Waiting for your OK in MCP Connector (Approvals tab)";
+      approving in the app runs it once, and rejecting says so. **Put result
+      in chat** fills the chat box and does not send.
 - [ ] Opening another chat in the tab clears the ticks.
 - [ ] If any of these fail because ChatGPT's page changed, the panel says
       the page looks different. Add a fixture of the new markup to

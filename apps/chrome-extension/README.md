@@ -21,12 +21,13 @@ window. It works with ChatGPT only, in Chrome 116 or newer.
    `release/mcp-connector-chrome-<version>.zip`; unzip it to get the same folder.
 2. In Chrome, open `chrome://extensions` and turn on **Developer mode**.
 3. Click **Load unpacked** and choose the `apps/chrome-extension/dist` folder.
-   The extension's options page opens.
-4. In the MCP Connector app, click **Start MCP server**. Under **Web chats**,
-   click **Create key**, then **Copy**.
-5. In the options page, paste the key, check the port (47820 unless you
-   changed it; the app shows it next to the key), and click **Save and test**.
-   The page says one of:
+   The extension's options page opens. The same steps are on the side panel's
+   **Connection** tab, which opens first until the extension is connected.
+4. In the MCP Connector app, click **Start MCP server** on the **Agents** tab.
+   On the **Web chats** tab, click **Create key**, then **Copy**.
+5. On the side panel's **Connection** tab, or in the options page, paste the
+   key, leave the port at 47820 unless you changed it (the app shows it next
+   to the key), and click **Connect**. It says one of:
    - **Connected**, with the number of tools.
    - **MCP Connector is not running**: open the app and start its MCP server.
      If you do not have the app, the page links to its
@@ -40,13 +41,13 @@ After you rebuild, click the reload arrow on the extension's card in
 ## Use it
 
 1. Open a chat on chatgpt.com and click the extension's icon. The side panel
-   opens and lists your tools.
+   opens on its **Tools** tab and lists your tools.
 2. Tick the tools this chat may use. None are ticked to begin with. Ticks
    belong to one chat in one tab, and are forgotten when you open another
    chat there or close the browser.
 3. Click **Insert instructions**. A short message appears in the chat box
    that describes only the ticked tools and the request format. Read it and
-   press Send.
+   press Send. The panel moves to its **Requests** tab.
 4. When the chat wants a tool, it writes a request:
 
    ````
@@ -56,18 +57,19 @@ After you rebuild, click the reload arrow on the extension's card in
    ````
 
    Once the block has stopped changing for a second, the request is outlined
-   in the page and appears in the side panel with its tool and arguments. A
+   in the page and appears on the **Requests** tab with its tool and a short
+   summary of its arguments; **Show details** shows all of them. A
    request for a tool you did not tick is refused, and the panel says why. If
    the extension cannot find ChatGPT's replies, the requests in them, or the
    chat box for more than a few seconds, the panel says which, and opens
    **Paste a request**.
 5. Click **Run** in the side panel. Nothing runs before that click.
    - If MCP Connector answers at once, the result is shown.
-   - If the request needs approval, the panel says **Waiting for your approval
-     in MCP Connector**. Approve or reject it in the app. Once approved, the
+   - If the request needs approval, the panel says **Waiting for your OK in
+     MCP Connector (Approvals tab)**. Approve or reject it there. Once approved, the
      extension runs it, once, and shows the result. If you reject it, or it
      fails, the panel says so. Keep the panel open while it waits.
-6. Click **Put result in chat box**. The result appears in the chat box as a
+6. Click **Put result in chat**. The result appears in the chat box as a
    block labelled `mcp-result`. MCP Connector gives a web chat a long file in
    parts that fit, each ending on a whole line and saying whether more
    remains. Should any result still be longer than 20,000 characters, it is cut
