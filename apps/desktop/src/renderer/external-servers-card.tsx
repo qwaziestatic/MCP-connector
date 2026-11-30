@@ -74,17 +74,12 @@ export function ExternalServersCard({ onError }: ExternalServersCardProps): JSX.
   };
 
   return (
-    <section className="card integrations-card">
-      <div className="card-heading">
-        <div>
-          <p className="eyebrow">OTHER MCP SERVERS</p>
-          <h2>Tools from other MCP servers</h2>
-        </div>
-        <span className="muted">Their keys stay in your system&apos;s protected storage.</span>
-      </div>
+    <section className="section">
+      <h2>Other MCP servers</h2>
       <p className="muted">
         Agents see these servers&apos; tools through MCP Connector, as &lt;server&gt;__&lt;tool&gt;. Tools a server
         marks read-only run at once; every other call waits for your approval here, like MCP Connector&apos;s own.
+        Their keys stay in your system&apos;s protected storage.
       </p>
       <div className="integration-list">
         {servers.map((server) => (
@@ -112,10 +107,10 @@ export function ExternalServersCard({ onError }: ExternalServersCardProps): JSX.
                 >
                   {(Object.keys(approvalLabels) as Approval[]).map((mode) => <option key={mode} value={mode}>{approvalLabels[mode]}</option>)}
                 </select>
-                <button className="button ghost" disabled={busy || server.status === "connecting"} onClick={() => void run(() => api.reconnect(server.id), `Unable to reconnect ${server.name}.`)}>
+                <button type="button" className="button" disabled={busy || server.status === "connecting"} onClick={() => void run(() => api.reconnect(server.id), `Unable to reconnect ${server.name}.`)}>
                   Reconnect
                 </button>
-                <button className="button danger" disabled={busy} onClick={() => void remove(server)}>
+                <button type="button" className="button" disabled={busy} onClick={() => void remove(server)}>
                   {confirmingRemove === server.id ? "Click again to remove" : "Remove"}
                 </button>
               </div>
@@ -141,7 +136,7 @@ export function ExternalServersCard({ onError }: ExternalServersCardProps): JSX.
           <select aria-label="When to ask before the new server's tools run" value={approval} onChange={(event) => setApproval(event.target.value as Approval)}>
             {(Object.keys(approvalLabels) as Approval[]).map((mode) => <option key={mode} value={mode}>{approvalLabels[mode]}</option>)}
           </select>
-          <button className="button secondary" disabled={busy || setup.trim().length === 0} onClick={() => void add()}>Add server</button>
+          <button type="button" className="button primary" disabled={busy || setup.trim().length === 0} onClick={() => void add()}>Add server</button>
         </div>
       </div>
     </section>
