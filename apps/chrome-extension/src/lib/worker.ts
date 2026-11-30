@@ -96,7 +96,7 @@ export function createWorker(options: WorkerOptions): { handle(message: unknown)
 
   const requirePairing = async (): Promise<Pairing> => {
     const pairing = await readPairing();
-    if (pairing === null) throw new Error("Paste MCP Connector's browser key in this extension's options first.");
+    if (pairing === null) throw new Error("Connect this extension to MCP Connector first: paste its browser key on the side panel's Connection tab.");
     return pairing;
   };
 

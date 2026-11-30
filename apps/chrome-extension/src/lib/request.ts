@@ -64,7 +64,7 @@ export function parseRequest(text: string, ticked: Iterable<string>): ParsedRequ
     return { ok: false, reason: '"arguments" must be a JSON object.' };
   }
   if (!new Set(ticked).has(parsed.tool)) {
-    return { ok: false, reason: `"${parsed.tool}" is not ticked for this chat. Tick it in the list above to allow it.` };
+    return { ok: false, reason: `"${parsed.tool}" is not ticked for this chat. Tick it on the Tools tab to allow it.` };
   }
   return { ok: true, request: { tool: parsed.tool, arguments: args } };
 }

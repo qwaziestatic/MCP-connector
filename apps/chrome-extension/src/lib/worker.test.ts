@@ -66,7 +66,7 @@ describe("pairing", () => {
     const { worker, saved } = await setUp();
     assert.deepEqual(await worker.handle({ type: "forget-pairing" }), { state: "not-paired", port: 47_820 });
     assert.equal(saved.values.size, 0);
-    await assert.rejects(worker.handle({ type: "run", tabId: 1, chatId: "chat-a", text: "{}" }), /browser key in this extension's options/u);
+    await assert.rejects(worker.handle({ type: "run", tabId: 1, chatId: "chat-a", text: "{}" }), /browser key on the side panel's Connection tab/u);
   });
 });
 
