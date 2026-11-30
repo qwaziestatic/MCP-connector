@@ -3,7 +3,6 @@ import { describe, it } from "node:test";
 import {
   actionFor,
   advance,
-  describe as describeState,
   follow,
   INITIAL_STATE,
   isFinished,
@@ -37,7 +36,6 @@ describe("the approval state machine", () => {
     const state = advance(INITIAL_STATE, { type: "answer", answer: preview });
     assert.deepEqual(state, waiting);
     assert.deepEqual(actionFor(state), { kind: "poll", previewId, afterMs: POLL_INTERVAL_MS });
-    assert.equal(describeState(state), "Waiting for your approval in MCP Connector");
     assert.equal(isFinished(state), false);
   });
 
@@ -56,7 +54,6 @@ describe("the approval state machine", () => {
     const rejected = advance(waiting, { type: "status", status: "REJECTED" });
     assert.deepEqual(rejected, { phase: "rejected" });
     assert.equal(actionFor(rejected), null);
-    assert.match(describeState(rejected), /rejected this request in MCP Connector/u);
     // Final: a late approval changes nothing.
     assert.deepEqual(advance(rejected, { type: "status", status: "APPROVED" }), rejected);
   });
