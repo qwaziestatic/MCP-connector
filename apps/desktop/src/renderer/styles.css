@@ -133,6 +133,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   overflow-x: hidden;
   overflow-y: auto;
 }
+/* Room for the scrollbar is kept, so pages are the same width whether they scroll or not. */
+.content:not(:has(> .tab-panel.fill)) { scrollbar-gutter: stable; }
 .tab-panel { min-width: 0; }
 .tab-panel.fill { flex: 1; min-height: 0; }
 
@@ -165,6 +167,8 @@ ul { margin: 0; padding: 0; list-style: none; }
 
 .page { max-width: 1040px; padding: 24px 32px 32px; }
 .page > h1 { margin-bottom: 4px; }
+/* A page with no intro, such as Settings, keeps the same space above its first section. */
+.page > h1:has(+ .section) { margin-bottom: 24px; }
 .page-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 .page-heading h1 { margin-bottom: 4px; }
 .page-heading .button { flex-shrink: 0; }
@@ -360,7 +364,7 @@ pre {
 .stats dt { order: 2; color: var(--muted); font-size: 13px; }
 .stats dd { order: 1; margin: 0; font-size: 20px; font-weight: 600; }
 .file-list { border-top: 1px solid var(--border); }
-.file-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.file-row { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; align-items: baseline; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--border); }
 .file-kind { color: var(--muted); font-size: 13px; }
 .file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
@@ -377,8 +381,11 @@ pre {
 .connector-setting-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .connector-setting-row input { flex: 1; }
 .connector-setting p { margin-top: 4px; font-size: 13px; overflow-wrap: anywhere; }
-.external-server-add { margin-top: 16px; }
-.external-server-summary { min-width: 0; }
+.external-server-add { margin: 16px 0 0; padding-top: 16px; border-top: 1px solid var(--border); }
+.external-server-add .connector-setting-row { margin-top: 12px; }
+/* A server's controls go below its details when both do not fit side by side. */
+.external-server-row { flex-wrap: wrap; }
+.external-server-summary { flex: 1 1 360px; min-width: 0; }
 .external-server-summary code { overflow-wrap: anywhere; }
 .external-server-failed { color: var(--danger); }
 .external-server-tools { overflow-wrap: anywhere; }

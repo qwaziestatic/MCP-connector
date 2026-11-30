@@ -84,7 +84,7 @@ export function ExternalServersCard({ onError }: ExternalServersCardProps): JSX.
       <div className="integration-list">
         {servers.map((server) => (
           <div className="connector" key={server.id}>
-            <div className="integration-row">
+            <div className="integration-row external-server-row">
               <div className="external-server-summary">
                 <strong>{server.name}</strong>
                 <p className={`muted${server.status === "failed" ? " external-server-failed" : ""}`}>{statusLine(server)}</p>
