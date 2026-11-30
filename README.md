@@ -166,7 +166,8 @@ extension in [`apps/chrome-extension`](./apps/chrome-extension/README.md).
 Its README has the install steps and says exactly what leaves your computer.
 
 - In the app, **Create key** under **Web chats** makes the extension's own
-  key. Paste it, and the port, into the extension's options.
+  key. Paste it, and the port, on the side panel's **Connection** tab, or in
+  the extension's options page.
 - In the extension's side panel you tick the tools a chat may use; none are
   ticked to begin with. The chat writes a request, and it runs only when you
   click **Run** in the side panel.
