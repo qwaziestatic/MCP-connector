@@ -89,6 +89,8 @@ ul { margin: 0; padding: 0; list-style: none; }
   border-right: 1px solid var(--border);
   background: var(--surface);
 }
+/* Decoration above the first tab; motion.css puffs it in once. */
+.app-logo { flex: none; align-self: center; width: 32px; height: 32px; margin-bottom: 8px; }
 .rail-spacer { flex: 1; }
 .rail-tab {
   display: flex;

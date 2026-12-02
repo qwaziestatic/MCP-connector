@@ -66,6 +66,7 @@ describe("the stylesheet", () => {
     expect(css).toMatch(/--mono: "Cascadia Mono", Consolas, ui-monospace, monospace;/u);
   });
 
+  // The logo puff in motion.css is the only motion, covered by its own test (motion-css.test.ts).
   it("does not animate", () => {
     expect(css).not.toMatch(/transition|animation|@keyframes/u);
   });

@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, Notification, session, shell, type NativeImage } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, nativeTheme, Notification, session, shell, type NativeImage } from "electron";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PrismaClient } from "@prisma/client";
@@ -321,12 +321,30 @@ function createMainWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 640,
     icon: windowIcon(),
+    // Shown once the page has painted, on the page's own background (--bg in
+    // styles.css), so the window never flashes white while it loads.
+    show: false,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#111418" : "#F6F7F9",
     webPreferences: {
       preload: join(currentDirectory, "../preload/preload.js"),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
     }
+  });
+  window.once("ready-to-show", () => window.show());
+  // If the page never paints (its renderer crashed, or it failed to load),
+  // show the window anyway rather than leave the app running without one.
+  const showIfHidden = (): void => {
+    if (!window.isDestroyed() && !window.isVisible()) window.show();
+  };
+  const showAnyway = setTimeout(showIfHidden, 3000);
+  window.once("show", () => clearTimeout(showAnyway));
+  window.once("closed", () => clearTimeout(showAnyway));
+  window.webContents.on("render-process-gone", showIfHidden);
+  window.webContents.on("did-fail-load", (_event, errorCode) => {
+    // -3 is ERR_ABORTED: a navigation that was cancelled, not one that failed.
+    if (errorCode !== -3) showIfHidden();
   });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.on("focus", () => window.flashFrame(false));

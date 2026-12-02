@@ -1,0 +1,41 @@
+/*
+ * The side panel's only motion: the logo in the header "puffs" into
+ * place once, when the page loads. It fades in and grows from 0.8 to 1 with a
+ * small overshoot (0 to 420 ms), breathes once to 1.04 and back (420 to
+ * 720 ms), then stays still. Nothing waits for it, and nothing else moves.
+ * ui.css does not animate; src/motion-css.test.ts checks this file.
+ */
+.app-logo {
+  animation: logo-puff 720ms linear 0ms 1 backwards;
+}
+
+@keyframes logo-puff {
+  0% {
+    opacity: 0;
+    transform: scale(0.8);
+    animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  }
+  /* 420 ms */
+  58.333% {
+    opacity: 1;
+    transform: scale(1);
+    animation-timing-function: ease-in-out;
+  }
+  /* 570 ms */
+  79.167% {
+    opacity: 1;
+    transform: scale(1.04);
+    animation-timing-function: ease-in-out;
+  }
+  /* 720 ms */
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app-logo {
+    animation: none;
+  }
+}
