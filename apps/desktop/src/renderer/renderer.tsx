@@ -27,7 +27,9 @@ import { SettingsTab, type UpdaterStatus } from "./settings-tab";
 import { readLastTab, saveLastTab, startTab, tabAfterKey, TABS, type TabId } from "./tabs";
 import { WebChatsTab } from "./web-chats-tab";
 import { WorkspaceTab } from "./workspace-tab";
+import logo from "./logo.png";
 import "./styles.css";
+import "./motion.css";
 
 const TAB_ICONS: Readonly<Record<TabId, () => JSX.Element>> = {
   approvals: ApprovalsIcon,
@@ -407,6 +409,7 @@ export function App(): JSX.Element {
   return (
     <div className="app">
       <div className="rail" role="tablist" aria-label="MCP Connector" aria-orientation="vertical" onKeyDown={onRailKey}>
+        <img className="app-logo" src={logo} alt="" aria-hidden="true" width={32} height={32} draggable={false} />
         {TABS.filter((candidate) => candidate.id !== "settings").map((candidate) => renderTab(candidate.id))}
         <span className="rail-spacer" />
         {renderTab("settings")}

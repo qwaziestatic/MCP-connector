@@ -1,4 +1,4 @@
-import { app, BrowserWindow, dialog, ipcMain, nativeImage, Notification, session, shell, type NativeImage } from "electron";
+import { app, BrowserWindow, dialog, ipcMain, nativeImage, nativeTheme, Notification, session, shell, type NativeImage } from "electron";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { PrismaClient } from "@prisma/client";
@@ -321,6 +321,10 @@ function createMainWindow(): BrowserWindow {
     minWidth: 960,
     minHeight: 640,
     icon: windowIcon(),
+    // Shown once the page has painted, on the page's own background (--bg in
+    // styles.css), so the window never flashes white while it loads.
+    show: false,
+    backgroundColor: nativeTheme.shouldUseDarkColors ? "#111418" : "#F6F7F9",
     webPreferences: {
       preload: join(currentDirectory, "../preload/preload.js"),
       contextIsolation: true,
@@ -328,6 +332,7 @@ function createMainWindow(): BrowserWindow {
       sandbox: true
     }
   });
+  window.once("ready-to-show", () => window.show());
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.on("focus", () => window.flashFrame(false));
   window.webContents.on("will-navigate", (event, url) => {

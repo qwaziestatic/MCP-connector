@@ -106,6 +106,7 @@ describe("the stylesheet", () => {
     assert.doesNotMatch(css, /gradient|backdrop-filter|blur\(|filter:|@import|url\(|@font-face|Inter\b|text-shadow/u);
   });
 
+  // The logo puff in motion.css is the only motion, covered by its own test (motion-css.test.ts).
   it("does not animate", () => {
     assert.doesNotMatch(css, /transition|animation|@keyframes|transform/u);
   });

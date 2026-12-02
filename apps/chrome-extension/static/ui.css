@@ -194,6 +194,9 @@ body.panel { min-width: 0; overflow-x: hidden; }
   border-bottom: 1px solid var(--border);
   background: var(--surface);
 }
+.panel-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+/* Decoration before the heading; motion.css puffs it in once. */
+.app-logo { flex: none; width: 24px; height: 24px; }
 .panel-header h1 { min-width: 0; font-size: 16px; overflow-wrap: anywhere; }
 
 .segmented {
