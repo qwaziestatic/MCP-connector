@@ -333,6 +333,19 @@ function createMainWindow(): BrowserWindow {
     }
   });
   window.once("ready-to-show", () => window.show());
+  // If the page never paints (its renderer crashed, or it failed to load),
+  // show the window anyway rather than leave the app running without one.
+  const showIfHidden = (): void => {
+    if (!window.isDestroyed() && !window.isVisible()) window.show();
+  };
+  const showAnyway = setTimeout(showIfHidden, 3000);
+  window.once("show", () => clearTimeout(showAnyway));
+  window.once("closed", () => clearTimeout(showAnyway));
+  window.webContents.on("render-process-gone", showIfHidden);
+  window.webContents.on("did-fail-load", (_event, errorCode) => {
+    // -3 is ERR_ABORTED: a navigation that was cancelled, not one that failed.
+    if (errorCode !== -3) showIfHidden();
+  });
   window.webContents.setWindowOpenHandler(() => ({ action: "deny" }));
   window.on("focus", () => window.flashFrame(false));
   window.webContents.on("will-navigate", (event, url) => {
