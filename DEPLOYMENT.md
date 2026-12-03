@@ -368,8 +368,11 @@ with `prisma.config.ts`, schema datasource URL removal, and the SQLite driver
 adapter integration in the Electron main process.
 `npm audit --omit=dev` is currently clean (0 runtime vulnerabilities) on this
 workspace state. Electron is a devDependency whose runtime ships in the
-installer, so `npm audit --audit-level=high` must also pass; the remaining
-moderate advisories are in build and lint tooling only.
+installer, so `node scripts/audit-high.mjs` must also pass: it fails on any
+high or critical advisory except the tar advisories it lists. tar is build-time
+only, and its fix (tar 8) breaks node-gyp until node-gyp and app-builder-lib
+move to it; the script explains this. The remaining moderate advisories are in
+build and lint tooling only.
 
 The SQLite driver uses `better-sqlite3` 13, which is built on N-API and ships
 prebuilt binaries for Windows and Linux, so one binary loads in both Node.js

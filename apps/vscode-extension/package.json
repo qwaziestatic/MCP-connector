@@ -18,7 +18,7 @@
     "package": "npm run build && vsce package --allow-missing-repository --no-dependencies"
   },
   "dependencies": {
-    "ws": "^8.18.0"
+    "ws": "^8.23.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",
