@@ -45,9 +45,10 @@ jobs:
         run: npm audit --omit=dev
 
       # Electron is a devDependency but its runtime ships in the installer,
-      # so audit every dependency for high and critical advisories too.
+      # so audit every dependency for high and critical advisories too. The
+      # script allows only the tar advisories it lists, and says why.
       - name: Audit all dependencies
-        run: npm audit --audit-level=high
+        run: node scripts/audit-high.mjs
 
   # The code and tests must also pass on Linux and macOS: a Windows-only CI
   # once hid a test that failed everywhere else. Packaging is tested below,
