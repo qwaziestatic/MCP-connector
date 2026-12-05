@@ -46,7 +46,8 @@ jobs:
 
       # Electron is a devDependency but its runtime ships in the installer,
       # so audit every dependency for high and critical advisories too. The
-      # script allows only the tar advisories it lists, and says why.
+      # script allows tar's only while tar is build-time only and before its
+      # review date, and says why.
       - name: Audit all dependencies
         run: node scripts/audit-high.mjs
 
