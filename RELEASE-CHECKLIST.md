@@ -12,7 +12,9 @@ a real Windows or Linux machine, provider accounts, or release credentials.
 - [ ] `npm test` passes.
 - [ ] `npm run build` passes.
 - [ ] `npm audit --omit=dev` reports zero runtime vulnerabilities.
-- [ ] `npm audit --audit-level=high` reports no high or critical advisories.
+- [ ] `node scripts/audit-high.mjs` reports no high or critical advisories
+      other than tar's, which it allows only while tar is dev-only and before
+      its review date; read the tar advisories it lists.
 - [ ] `npm run package:win` produces the expected x64 NSIS installer.
 - [ ] `npm run smoke-test --workspace=@mcp-connector/desktop` passes: the
       packaged app starts, loads its database, and starts its local servers.
